@@ -1,0 +1,1290 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIP-RBA Kalibrasi | Pemisahan BLUD & APBD</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    @media print {
+      body { background: #fff !important; color: #000 !important; font-family: "Times New Roman", serif !important; }
+      .no-print { display: none !important; }
+      .print-area { box-shadow: none !important; border: none !important; padding: 0 !important; margin: 0 !important; max-width: 100% !important; }
+      @page { size: A4; margin: 1.2cm; }
+      table { border-collapse: collapse !important; width: 100% !important; }
+      th, td { border: 1px solid #000 !important; padding: 3px 5px !important; font-size: 9px !important; }
+    }
+    .sheet-table th, .sheet-table td { border: 1px solid #cbd5e1; padding: 6px 8px; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="no-print bg-emerald-800 text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div>
+        <h1 class="text-xl font-bold tracking-tight">SIP-RBA Kalibrasi <span class="text-xs font-normal bg-emerald-700 px-2 py-0.5 rounded-full ml-1">BLUD &amp; APBD Terpisah</span></h1>
+        <p class="text-xs text-emerald-100">UPT Pengujian dan Kalibrasi Alat Kesehatan &bull; Dinas Kesehatan Kabupaten Malang (TA 2027)</p>
+      </div>
+      <div class="flex flex-wrap gap-2 items-center">
+        <span id="syncStatus" class="text-xs bg-emerald-900/60 px-2.5 py-1 rounded-full">Tersimpan Lokal</span>
+        <a href="https://docs.google.com/spreadsheets/d/1-KtKQbx36Cpt9XBvlfgJ_GEhyopKhdIjkFnd1UjyIx0/edit" target="_blank" class="text-xs bg-green-600 hover:bg-green-500 text-white font-semibold px-3 py-1.5 rounded-lg transition">Buka Google Sheet</a>
+        <button onclick="exportJSON()" class="text-xs bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-lg transition">Export JSON</button>
+        <button onclick="exportCSV()" class="text-xs bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-lg transition">Export CSV</button>
+        <button onclick="openTab('sync')" class="text-xs bg-amber-400 text-slate-900 font-semibold hover:bg-amber-300 px-3 py-1.5 rounded-lg transition">Sinkron Sheets</button>
+      </div>
+    </div>
+    <!-- Nav Tabs -->
+    <nav class="max-w-7xl mx-auto px-4 flex gap-1 overflow-x-auto border-t border-emerald-700/60">
+      <button data-tab="dashboard" onclick="openTab('dashboard')" class="tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-amber-400 text-white whitespace-nowrap">Dashboard</button>
+      <button data-tab="rba" onclick="openTab('rba')" class="tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-emerald-100 hover:text-white whitespace-nowrap">Sheet RBA</button>
+      <button data-tab="pergeseran" onclick="openTab('pergeseran')" class="tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-emerald-100 hover:text-white whitespace-nowrap">Pergeseran Belanja</button>
+      <button data-tab="belanja" onclick="openTab('belanja')" class="tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-emerald-100 hover:text-white whitespace-nowrap">Sheet Belanja</button>
+      <button data-tab="rincian" onclick="openTab('rincian')" class="tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-emerald-100 hover:text-white whitespace-nowrap">Sheet Rincian Belanja</button>
+      <button data-tab="cetak-rba" onclick="openTab('cetak-rba')" class="tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-emerald-100 hover:text-white whitespace-nowrap">Cetak RBA</button>
+      <button data-tab="cetak-ba" onclick="openTab('cetak-ba')" class="tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-emerald-100 hover:text-white whitespace-nowrap">Cetak Berita Acara</button>
+      <button data-tab="sync" onclick="openTab('sync')" class="tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-emerald-100 hover:text-white whitespace-nowrap">Koneksi Spreadsheet</button>
+    </nav>
+  </header>
+
+  <main class="max-w-7xl w-full mx-auto px-4 py-6 flex-1">
+
+    <!-- TAB: DASHBOARD -->
+    <section id="tab-dashboard" class="tab-panel space-y-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200">
+          <p class="text-xs font-medium text-slate-500 uppercase">Total Pendapatan (Sebelum PAK)</p>
+          <p id="kpiPendSebelum" class="text-xl font-bold text-emerald-700 mt-1">Rp 0</p>
+          <p id="kpiPendSplit" class="text-[11px] text-slate-500 mt-1">BLUD: Rp 0 | APBD: Rp 0</p>
+        </div>
+        <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200">
+          <p class="text-xs font-medium text-slate-500 uppercase">Total Belanja (Sebelum PAK)</p>
+          <p id="kpiBelSebelum" class="text-xl font-bold text-sky-700 mt-1">Rp 0</p>
+          <p id="kpiBelSplit" class="text-[11px] text-slate-500 mt-1">BLUD: Rp 0 | APBD: Rp 0</p>
+        </div>
+        <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200">
+          <p class="text-xs font-medium text-slate-500 uppercase">Surplus / Defisit (Sebelum PAK)</p>
+          <p id="kpiSurplusSebelum" class="text-xl font-bold text-indigo-700 mt-1">Rp 0</p>
+          <p id="kpiSurplusSesudah" class="text-[11px] text-slate-500 mt-1">Sesudah PAK: Rp 0</p>
+        </div>
+        <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200">
+          <p class="text-xs font-medium text-slate-500 uppercase">Jumlah Item Rincian Belanja</p>
+          <p id="kpiItemCount" class="text-xl font-bold text-amber-600 mt-1">35 Item</p>
+          <p id="kpiItemSplit" class="text-[11px] text-slate-500 mt-1">BLUD: 35 | APBD: 47</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200">
+          <h2 class="text-sm font-semibold text-slate-700 mb-3">Perbandingan Pendapatan vs Belanja</h2>
+          <canvas id="chartSummary" height="210"></canvas>
+        </div>
+        <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200">
+          <h2 class="text-sm font-semibold text-slate-700 mb-3">Komposisi Belanja per Sumber Dana (Sebelum PAK)</h2>
+          <canvas id="chartBelanja" height="210"></canvas>
+        </div>
+      </div>
+
+      <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <p class="text-sm font-semibold text-emerald-900">Spreadsheet Terhubung: RBA UPT Pengujian dan Kalibrasi Alat Kesehatan 2027</p>
+          <p class="text-xs text-emerald-700">Untuk mengubah klasifikasi belanja menjadi <strong>APBD</strong>, pilih <em>APBD</em> pada kolom <strong>Sumber Dana</strong> di menu <strong>Sheet Rincian Belanja</strong>; seluruh tabel akan terpisah otomatis.</p>
+        </div>
+        <button onclick="openTab('rincian')" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-4 py-2 rounded-lg whitespace-nowrap text-center">Atur Sumber Dana</button>
+      </div>
+    </section>
+
+    <!-- TAB: SHEET RBA (Dipisahkan BLUD & APBD) -->
+    <section id="tab-rba" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">Sheet RBA &mdash; Ringkasan &amp; Rekening Belanja (BLUD vs APBD)</h2>
+            <p class="text-xs text-slate-500">Menampilkan Kode Rekening dan Nama Rekening Belanja yang dipisahkan otomatis berdasarkan sumber dana <strong>BLUD</strong> dan <strong>APBD</strong>.</p>
+          </div>
+          <button onclick="saveAndSync()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-4 py-2 rounded-lg">Simpan &amp; Sinkron</button>
+        </div>
+
+        <div>
+          <h3 class="text-sm font-bold text-slate-700 mb-2">A. Anggaran Pendapatan</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm sheet-table border-collapse">
+              <thead class="bg-slate-100 text-slate-700">
+                <tr>
+                  <th class="w-12 text-center">No</th>
+                  <th class="text-left">Uraian Pendapatan</th>
+                  <th class="w-28 text-center">Sumber Dana</th>
+                  <th class="w-40 text-right">Sebelum PAK (Rp)</th>
+                  <th class="w-40 text-right">Sesudah PAK (Rp)</th>
+                  <th class="w-36 text-right">Kenaikan/Penurunan</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyPendapatan"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="text-sm font-bold text-emerald-800 mb-2">B.1 Daftar Rekening Belanja &mdash; Sumber Dana BLUD</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm sheet-table border-collapse">
+              <thead class="bg-emerald-50 text-emerald-900">
+                <tr>
+                  <th class="w-48 text-left">Kode Rekening</th>
+                  <th class="text-left">Nama Rekening Belanja</th>
+                  <th class="w-40 text-right">Sebelum PAK (Rp)</th>
+                  <th class="w-40 text-right">Sesudah PAK (Rp)</th>
+                  <th class="w-40 text-right">Kenaikan/Penurunan</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyRbaBelanjaBLUD"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="text-sm font-bold text-sky-800 mb-2">B.2 Daftar Rekening Belanja &mdash; Sumber Dana APBD</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm sheet-table border-collapse">
+              <thead class="bg-sky-50 text-sky-900">
+                <tr>
+                  <th class="w-48 text-left">Kode Rekening</th>
+                  <th class="text-left">Nama Rekening Belanja</th>
+                  <th class="w-40 text-right">Sebelum PAK (Rp)</th>
+                  <th class="w-40 text-right">Sesudah PAK (Rp)</th>
+                  <th class="w-40 text-right">Kenaikan/Penurunan</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyRbaBelanjaAPBD"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="text-sm font-bold text-slate-700 mb-2">C. Ringkasan Gabungan Belanja (BLUD + APBD)</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm sheet-table border-collapse">
+              <thead class="bg-slate-100 text-slate-800">
+                <tr>
+                  <th class="text-left">Uraian Sumber Dana</th>
+                  <th class="w-40 text-right">Sebelum PAK (Rp)</th>
+                  <th class="w-40 text-right">Sesudah PAK (Rp)</th>
+                  <th class="w-40 text-right">Kenaikan/Penurunan</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyRbaBelanjaSummary"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: PERGESERAN RBA (Dipisahkan BLUD & APBD) -->
+    <section id="tab-pergeseran" class="tab-panel hidden space-y-4">
+      <!-- Toolbar Kontrol (Tidak ikut tercetak) -->
+      <div class="no-print bg-white rounded-xl p-5 shadow-sm border border-slate-200 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">Pergeseran Belanja &mdash; Kode &amp; Nama Rekening (Sebelum vs Setelah Perubahan)</h2>
+            <p class="text-xs text-slate-500">Hanya menampilkan <strong>Kode Rekening</strong> dan <strong>Nama Rekening</strong> dengan kolom <strong>Sebelum Perubahan</strong> dan <strong>Setelah Perubahan</strong> yang dipisahkan untuk sumber dana <strong>BLUD</strong> dan <strong>APBD</strong>.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="openTab('rincian')" class="bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold px-3 py-2 rounded-lg">Ubah Angka Item</button>
+            <button onclick="saveAndSync()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-3 py-2 rounded-lg">Simpan &amp; Sinkron</button>
+            <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-4 py-2 rounded-lg">Cetak / Simpan PDF</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3">
+            <p class="font-semibold text-emerald-900">Pergeseran Belanja BLUD</p>
+            <p id="kpiGeserBLUD" class="text-base font-bold text-emerald-700 mt-1">Rp 0</p>
+            <p id="kpiGeserBLUDDetail" class="text-[11px] text-emerald-800 mt-0.5">Sebelum Perubahan: Rp 0 &rarr; Setelah Perubahan: Rp 0</p>
+          </div>
+          <div class="bg-sky-50 border border-sky-200 rounded-lg p-3">
+            <p class="font-semibold text-sky-900">Pergeseran Belanja APBD</p>
+            <p id="kpiGeserAPBD" class="text-base font-bold text-sky-700 mt-1">Rp 0</p>
+            <p id="kpiGeserAPBDDetail" class="text-[11px] text-sky-800 mt-0.5">Sebelum Perubahan: Rp 0 &rarr; Setelah Perubahan: Rp 0</p>
+          </div>
+          <div class="bg-amber-50 border border-amber-200 rounded-lg p-3">
+            <p class="font-semibold text-amber-900">Total Pergeseran (BLUD + APBD)</p>
+            <p id="kpiGeserTotal" class="text-base font-bold text-amber-700 mt-1">Rp 0</p>
+            <p id="kpiGeserTotalDetail" class="text-[11px] text-amber-800 mt-0.5">Sebelum Perubahan: Rp 0 &rarr; Setelah Perubahan: Rp 0</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs pt-2 border-t border-slate-100">
+          <div>
+            <label class="block text-slate-600 font-medium mb-1">Hari Rapat (Cetak BA)</label>
+            <input id="geserBaHari" type="text" value="Selasa" oninput="renderPergeseran()" class="w-full border border-slate-300 rounded-lg px-3 py-1.5" />
+          </div>
+          <div>
+            <label class="block text-slate-600 font-medium mb-1">Tanggal Rapat (Cetak BA)</label>
+            <input id="geserBaTanggal" type="text" value="Satu Bulan Desember Tahun Dua Ribu Dua Puluh Enam" oninput="renderPergeseran()" class="w-full border border-slate-300 rounded-lg px-3 py-1.5" />
+          </div>
+          <div>
+            <label class="block text-slate-600 font-medium mb-1">Tahun Anggaran</label>
+            <input id="geserBaTahun" type="text" value="2027" oninput="state.tahunAnggaran=this.value; saveLocal(); renderPergeseran();" class="w-full border border-slate-300 rounded-lg px-3 py-1.5" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Area Cetak Format BA Perubahan (Sesuai Contoh Excel) -->
+      <div class="print-area bg-white p-6 sm:p-8 rounded-xl shadow-sm border border-slate-200 max-w-5xl mx-auto text-black">
+        <!-- Kop Resmi -->
+        <div class="text-center border-b-4 border-double border-black pb-3 mb-4 leading-snug">
+          <p class="text-sm font-bold uppercase tracking-wide">PEMERINTAH KABUPATEN MALANG</p>
+          <p class="text-base font-bold uppercase tracking-wide">DINAS KESEHATAN</p>
+          <p class="text-sm font-bold uppercase tracking-wide">UPT PENGUJIAN DAN KALIBRASI ALAT KESEHATAN</p>
+        </div>
+
+        <div class="text-center mb-4 leading-snug">
+          <h3 class="text-sm font-bold uppercase">BERITA ACARA PERUBAHAN RINCIAN RENCANA BISNIS DAN ANGGARAN</h3>
+          <p class="text-xs font-bold uppercase">(PENDAPATAN, BELANJA DAN PEMBIAYAAN)</p>
+          <p class="text-xs font-bold uppercase">TAHUN ANGGARAN <span id="geserTaText">2027</span></p>
+        </div>
+
+        <p class="text-xs text-justify leading-relaxed mb-4">
+          Pada Hari Ini <strong id="geserHariText">Selasa</strong> Tanggal <strong id="geserTanggalText">Satu Bulan Desember Tahun Dua Ribu Dua Puluh Enam</strong> Di UPT Pengujian dan Kalibrasi Alat Kesehatan, Kami yang bertanda tangan dibawah ini telah mengadakan rapat tentang Perubahan Rencana Bisnis dan Anggaran Tahun <span class="geser-ta-inline">2027</span> yang melibatkan Unsur Pejabat BLUD dan Penanggung Jawab Program, sepakat melakukan perubahan yang nantinya akan diakomodir dalam Dokumen Perubahan Rencana Bisnis dan Anggaran (RBA) TA <span class="geser-ta-inline">2027</span>. Adapun rincian Perubahan Sebagaimana Tabel dibawah Ini :
+        </p>
+
+        <div class="space-y-5">
+          <!-- Tabel A: Sumber Dana BLUD -->
+          <div>
+            <h4 class="text-xs font-bold text-emerald-900 uppercase mb-1.5">A. Pergeseran Belanja &mdash; Sumber Dana BLUD</h4>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs sheet-table border-collapse">
+                <thead class="bg-emerald-50 text-emerald-950">
+                  <tr>
+                    <th class="w-40 text-left">Kode Rekening</th>
+                    <th class="text-left">Nama Rekening</th>
+                    <th class="w-36 text-right">Jumlah Sebelum Perubahan (Rp)</th>
+                    <th class="w-36 text-right">Jumlah Setelah Perubahan (Rp)</th>
+                    <th class="w-36 text-right">Bertambah / Berkurang (Rp)</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyPergeseranBLUD"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Tabel B: Sumber Dana APBD -->
+          <div>
+            <h4 class="text-xs font-bold text-sky-900 uppercase mb-1.5">B. Pergeseran Belanja &mdash; Sumber Dana APBD</h4>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs sheet-table border-collapse">
+                <thead class="bg-sky-50 text-sky-950">
+                  <tr>
+                    <th class="w-40 text-left">Kode Rekening</th>
+                    <th class="text-left">Nama Rekening</th>
+                    <th class="w-36 text-right">Jumlah Sebelum Perubahan (Rp)</th>
+                    <th class="w-36 text-right">Jumlah Setelah Perubahan (Rp)</th>
+                    <th class="w-36 text-right">Bertambah / Berkurang (Rp)</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyPergeseranAPBD"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Tabel C: Ringkasan Gabungan (BLUD + APBD) -->
+          <div>
+            <h4 class="text-xs font-bold text-slate-800 uppercase mb-1.5">C. Rekapitulasi Total Belanja (BLUD + APBD)</h4>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs sheet-table border-collapse">
+                <thead class="bg-slate-100 text-slate-900">
+                  <tr>
+                    <th class="text-left">Sumber Dana</th>
+                    <th class="w-36 text-right">Jumlah Sebelum Perubahan (Rp)</th>
+                    <th class="w-36 text-right">Jumlah Setelah Perubahan (Rp)</th>
+                    <th class="w-36 text-right">Bertambah / Berkurang (Rp)</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyPergeseranSummary"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <p class="text-xs mt-5 mb-6">Demikian Berita Acara kami buat untuk dipergunakan sebagaimana mestinya.</p>
+
+        <!-- Tanda Tangan 4 Pejabat (sesuai contoh BA PERUBAHAN.xlsx) -->
+        <table class="w-full text-xs mt-4 border-0" style="border:none !important;">
+          <tbody>
+            <tr>
+              <td class="w-8 py-3 align-bottom" style="border:none !important;">1</td>
+              <td class="py-3 align-bottom" style="border:none !important;">Edy Sulistiawan, S.Kep, Ners, M.M.</td>
+              <td class="w-40 py-3 align-bottom" style="border:none !important;">1. ............................</td>
+              <td class="w-40 py-3 align-bottom" style="border:none !important;"></td>
+            </tr>
+            <tr>
+              <td class="w-8 py-3 align-bottom" style="border:none !important;">2</td>
+              <td class="py-3 align-bottom" style="border:none !important;">Fajar Setiono, S.T.</td>
+              <td class="w-40 py-3 align-bottom" style="border:none !important;"></td>
+              <td class="w-40 py-3 align-bottom" style="border:none !important;">2. ............................</td>
+            </tr>
+            <tr>
+              <td class="w-8 py-3 align-bottom" style="border:none !important;">3</td>
+              <td class="py-3 align-bottom" style="border:none !important;">Alcham Andrian, S.Tr.Kes</td>
+              <td class="w-40 py-3 align-bottom" style="border:none !important;">3. ............................</td>
+              <td class="w-40 py-3 align-bottom" style="border:none !important;"></td>
+            </tr>
+            <tr>
+              <td class="w-8 py-3 align-bottom" style="border:none !important;">4</td>
+              <td class="py-3 align-bottom" style="border:none !important;">Moh. Fatkhur Rohman, S.T.</td>
+              <td class="w-40 py-3 align-bottom" style="border:none !important;"></td>
+              <td class="w-40 py-3 align-bottom" style="border:none !important;">4. ............................</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB: SHEET BELANJA (Hierarkis Multi-Kolom Sumber Dana Dinamis) -->
+    <section id="tab-belanja" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">Sheet Belanja &mdash; Anggaran Belanja Hierarkis</h2>
+            <p class="text-xs text-slate-500">Format sesuai sheet <code>Belanja</code> dengan kolom terpisah BLUD (Jasa Layanan/Hibah/Kerjasama/Lainnya) &amp; APBD Sebelum &amp; Sesudah PAK.</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="openTab('rincian')" class="bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold px-3 py-2 rounded-lg">Lihat Rincian Item</button>
+            <button onclick="saveAndSync()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-4 py-2 rounded-lg">Simpan &amp; Sinkron</button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-[11px] sheet-table border-collapse min-w-[1050px]">
+            <thead class="bg-slate-100 text-slate-800 text-center font-bold">
+              <tr>
+                <th rowspan="2" class="w-40">No / Kode Rekening</th>
+                <th rowspan="2" class="text-left min-w-[240px]">URAIAN</th>
+                <th colspan="2">SUMBER DANA (Sebelum PAK)</th>
+                <th rowspan="2" class="w-28 bg-slate-200">TOTAL<br/>Sebelum PAK</th>
+                <th colspan="2">SUMBER DANA (Sesudah PAK)</th>
+                <th rowspan="2" class="w-28 bg-slate-200">TOTAL<br/>Sesudah PAK</th>
+                <th rowspan="2" class="w-28 bg-amber-50">KENAIKAN /<br/>PENURUNAN</th>
+              </tr>
+              <tr>
+                <th class="bg-emerald-50">BLUD</th>
+                <th class="bg-sky-50">APBD</th>
+                <th class="bg-emerald-50">BLUD</th>
+                <th class="bg-sky-50">APBD</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyBelanjaHierarki"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: SHEET RINCIAN BELANJA (Detail 35 Item) -->
+    <section id="tab-rincian" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">Sheet Rincian Belanja &mdash; Detail Item Belanja</h2>
+            <p class="text-xs text-slate-500">Pilih sumber dana (<strong>BLUD</strong> atau <strong>APBD</strong>) pada setiap item belanja. Perubahan otomatis memperbarui Sheet RBA, Pergeseran RBA, Cetak RBA, dan Berita Acara.</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="addRincianRow('Jasa Layanan BLUD')" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-3 py-2 rounded-lg">+ Item BLUD</button>
+            <button onclick="addRincianRow('APBD')" class="bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold px-3 py-2 rounded-lg">+ Item APBD</button>
+            <button onclick="saveAndSync()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-4 py-2 rounded-lg">Simpan &amp; Sinkron</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs sheet-table border-collapse min-w-[1020px]">
+            <thead class="bg-slate-100 text-slate-700">
+              <tr>
+                <th class="w-36 text-left">Kode Rekening Induk</th>
+                <th class="w-48 text-left">Nama Rekening</th>
+                <th class="w-36 text-left">Kode Item</th>
+                <th class="text-left">Uraian Item &amp; Spesifikasi</th>
+                <th class="w-44 text-left">Sumber Dana</th>
+                <th class="w-28 text-right">Sebelum PAK</th>
+                <th class="w-28 text-right">Sesudah PAK</th>
+                <th class="w-24 text-right">Selisih</th>
+                <th class="w-14 text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyRincian"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: CETAK DOKUMEN RBA (Dipisahkan BLUD & APBD) -->
+    <section id="tab-cetak-rba" class="tab-panel hidden space-y-4">
+      <div class="no-print flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-sm text-slate-600">Pratinjau Dokumen RBA ukuran A4 dengan pemisahan sumber dana <strong>BLUD</strong> dan <strong>APBD</strong>.</p>
+        <button onclick="window.print()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold px-4 py-2 rounded-lg">Cetak / Simpan PDF</button>
+      </div>
+      <div class="print-area bg-white p-8 rounded-xl shadow-sm border border-slate-200 max-w-5xl mx-auto text-black">
+        <div class="text-center border-b-4 border-double border-black pb-3 mb-5">
+          <p class="text-sm font-bold uppercase">PEMERINTAH DAERAH KABUPATEN MALANG</p>
+          <p class="text-base font-bold uppercase">DINAS KESEHATAN</p>
+          <p class="text-sm font-bold uppercase">UPT PENGUJIAN DAN KALIBRASI ALAT KESEHATAN</p>
+          <p class="text-xs mt-1">Jl. Panji No. 120 Kepanjen, Kabupaten Malang, Jawa Timur</p>
+        </div>
+        <div class="text-center mb-4">
+          <h2 class="text-sm font-bold uppercase underline">RENCANA BISNIS DAN ANGGARAN (RBA)</h2>
+          <p class="text-xs">Tahun Anggaran <span class="ta-span">2027</span></p>
+        </div>
+        <table class="w-full text-[10px] border-collapse mb-6">
+          <thead class="bg-slate-100">
+            <tr>
+              <th rowspan="2" class="border border-black px-2 py-1 text-left w-32">KODE REKENING</th>
+              <th rowspan="2" class="border border-black px-2 py-1 text-left">URAIAN</th>
+              <th colspan="3" class="border border-black px-2 py-1 text-center">SEBELUM PAK (Rp)</th>
+              <th colspan="3" class="border border-black px-2 py-1 text-center">SESUDAH PAK (Rp)</th>
+              <th rowspan="2" class="border border-black px-2 py-1 text-right w-24">KENAIKAN / PENURUNAN</th>
+            </tr>
+            <tr>
+              <th class="border border-black px-1.5 py-1 text-right w-20">BLUD</th>
+              <th class="border border-black px-1.5 py-1 text-right w-20">APBD</th>
+              <th class="border border-black px-1.5 py-1 text-right w-20">TOTAL</th>
+              <th class="border border-black px-1.5 py-1 text-right w-20">BLUD</th>
+              <th class="border border-black px-1.5 py-1 text-right w-20">APBD</th>
+              <th class="border border-black px-1.5 py-1 text-right w-20">TOTAL</th>
+            </tr>
+          </thead>
+          <tbody id="printTbodyRBA"></tbody>
+        </table>
+        <div class="grid grid-cols-2 gap-8 mt-8 text-xs text-center">
+          <div>
+            <p>Mengetahui,</p>
+            <p class="font-bold">Kepala Dinas Kesehatan</p>
+            <p class="mb-16">Kabupaten Malang</p>
+            <p class="font-bold underline">( ________________________ )</p>
+            <p>NIP. ..............................</p>
+          </div>
+          <div>
+            <p>Kepanjen, <span class="tgl-span">21 Desember 2026</span></p>
+            <p class="font-bold">Pemimpin BLUD</p>
+            <p class="mb-16">UPT Pengujian &amp; Kalibrasi Alat Kesehatan</p>
+            <p class="font-bold underline">Edy Sulistiawan, S.Kep, Ners, M.M.</p>
+            <p>NIP. ..............................</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: CETAK BERITA ACARA (Dipisahkan BLUD & APBD) -->
+    <section id="tab-cetak-ba" class="tab-panel hidden space-y-4">
+      <div class="no-print bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <p class="text-sm font-semibold text-slate-700">Data Berita Acara Perubahan RBA (Terpisah BLUD &amp; APBD)</p>
+          <button onclick="window.print()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold px-4 py-2 rounded-lg">Cetak / Simpan PDF</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+          <input id="baNomor" type="text" value="900/     /35.07.103.045/2027" oninput="renderBeritaAcara()" class="border border-slate-300 rounded-lg px-3 py-1.5" />
+          <input id="baHari" type="text" value="Senin" oninput="renderBeritaAcara()" class="border border-slate-300 rounded-lg px-3 py-1.5" />
+          <input id="baTanggal" type="text" value="21 Desember 2026" oninput="renderBeritaAcara()" class="border border-slate-300 rounded-lg px-3 py-1.5" />
+        </div>
+      </div>
+      <div class="print-area bg-white p-8 rounded-xl shadow-sm border border-slate-200 max-w-4xl mx-auto text-black leading-relaxed text-sm">
+        <div class="text-center border-b-4 border-double border-black pb-3 mb-5">
+          <p class="text-sm font-bold uppercase">PEMERINTAH DAERAH KABUPATEN MALANG</p>
+          <p class="text-base font-bold uppercase">DINAS KESEHATAN</p>
+          <p class="text-sm font-bold uppercase">UPT PENGUJIAN DAN KALIBRASI ALAT KESEHATAN</p>
+          <p class="text-xs mt-1">Jl. Panji No. 120 Kepanjen, Kabupaten Malang, Jawa Timur</p>
+        </div>
+        <div class="text-center mb-5">
+          <h2 class="text-sm font-bold uppercase underline">BERITA ACARA PERUBAHAN RENCANA BISNIS DAN ANGGARAN (RBA)</h2>
+          <p class="text-xs mt-1">Nomor: <span id="baNomorText"></span></p>
+        </div>
+        <p class="mb-3 text-justify text-xs sm:text-sm">
+          Pada hari ini, <strong id="baHariText"></strong> tanggal <strong id="baTanggalText"></strong>, bertempat di UPT Pengujian dan Kalibrasi Alat Kesehatan Dinas Kesehatan Kabupaten Malang, telah dilaksanakan pembahasan dan penyesuaian Perubahan Rencana Bisnis dan Anggaran (RBA) dengan pemisahan sumber dana <strong>BLUD</strong> dan <strong>APBD</strong> sebagai berikut:
+        </p>
+        <table class="w-full text-xs border-collapse mb-4">
+          <thead class="bg-slate-100">
+            <tr>
+              <th class="border border-black px-2 py-1.5 text-left">KOMPONEN / SUMBER DANA</th>
+              <th class="border border-black px-2 py-1.5 text-right w-32">SEBELUM PAK (Rp)</th>
+              <th class="border border-black px-2 py-1.5 text-right w-32">SESUDAH PAK (Rp)</th>
+              <th class="border border-black px-2 py-1.5 text-right w-32">PERUBAHAN (Rp)</th>
+            </tr>
+          </thead>
+          <tbody id="printTbodyBA"></tbody>
+        </table>
+        <p class="mb-6 text-justify text-xs sm:text-sm">Demikian Berita Acara Perubahan Rencana Bisnis dan Anggaran ini dibuat dengan sebenarnya untuk dipergunakan sebagaimana mestinya.</p>
+        <div class="grid grid-cols-2 gap-8 mt-10 text-xs text-center">
+          <div>
+            <p>Mengetahui,</p>
+            <p class="font-bold">Kepala Dinas Kesehatan</p>
+            <p class="mb-16">Kabupaten Malang</p>
+            <p class="font-bold underline">( ________________________ )</p>
+            <p>NIP. ..............................</p>
+          </div>
+          <div>
+            <p>Kepanjen, <span class="tgl-span"></span></p>
+            <p class="font-bold">Pemimpin BLUD</p>
+            <p class="mb-16">UPT Pengujian &amp; Kalibrasi Alat Kesehatan</p>
+            <p class="font-bold underline">Edy Sulistiawan, S.Kep, Ners, M.M.</p>
+            <p>NIP. ..............................</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: SINKRON GOOGLE SHEETS -->
+    <section id="tab-sync" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200 max-w-4xl space-y-4">
+        <div>
+          <h2 class="text-base font-bold text-slate-800">Koneksi Realtime ke Google Sheets</h2>
+          <p class="text-xs text-slate-600">Terhubung ke spreadsheet: <a class="text-emerald-700 font-semibold underline" href="https://docs.google.com/spreadsheets/d/1-KtKQbx36Cpt9XBvlfgJ_GEhyopKhdIjkFnd1UjyIx0/edit" target="_blank">RBA UPT Pengujian dan Kalibrasi Alat Kesehatan 2027</a></p>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="sheetsUrl" type="url" placeholder="https://script.google.com/macros/s/....../exec" class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          <button onclick="saveSheetsUrl()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-4 py-2 rounded-lg">Simpan URL</button>
+          <button onclick="pushToSheets()" class="bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold px-4 py-2 rounded-lg">Kirim ke Sheets</button>
+          <button onclick="pullFromSheets()" class="bg-amber-500 hover:bg-amber-600 text-slate-900 text-xs font-semibold px-4 py-2 rounded-lg">Tarik dari Sheets</button>
+        </div>
+
+        <div class="bg-slate-900 text-slate-100 rounded-xl p-4 text-xs overflow-x-auto">
+          <div class="flex justify-between items-center mb-2">
+            <span class="text-emerald-400 font-semibold">Code.gs (Ekstensi &gt; Apps Script di Spreadsheet Anda)</span>
+            <button onclick="copyScript()" class="bg-slate-700 hover:bg-slate-600 px-2.5 py-1 rounded text-white">Salin Kode</button>
+          </div>
+          <pre id="appsScriptCode">const SPREADSHEET_ID = '1-KtKQbx36Cpt9XBvlfgJ_GEhyopKhdIjkFnd1UjyIx0';
+
+function doGet() {
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const shDb = ss.getSheetByName('SIP_RBA_JSON');
+  if (shDb) {
+    const val = shDb.getRange('A1').getValue();
+    return ContentService.createTextOutput(val || '{}').setMimeType(ContentService.MimeType.JSON);
+  }
+  return ContentService.createTextOutput(JSON.stringify({ status: 'empty' })).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const payload = JSON.parse(e.postData.contents);
+  const shDb = ss.getSheetByName('SIP_RBA_JSON') || ss.insertSheet('SIP_RBA_JSON');
+  shDb.getRange('A1').setValue(e.postData.contents);
+
+  if (payload.rincian && payload.rincian.length) {
+    const shRincian = ss.getSheetByName('Rincian Belanja');
+    if (shRincian) {
+      const startRow = 3;
+      const rows = payload.rincian.map(r => [
+        r.kodeInduk, r.namaRekening, r.kodeItem, r.uraian, r.sumberDana,
+        Number(r.sebelum || 0), Number(r.sesudah || 0), Number(r.sesudah || 0) - Number(r.sebelum || 0)
+      ]);
+      shRincian.getRange(startRow, 1, rows.length, 8).setValues(rows);
+    }
+  }
+  return ContentService.createTextOutput(JSON.stringify({ status: 'ok', updated: new Date() }))
+    .setMimeType(ContentService.MimeType.JSON);
+}</pre>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const DEFAULT_DATA = {
+      tahunAnggaran: "2027",
+      pendapatan: [
+        { no: "1", uraian: "Pendapatan Jasa Layanan", kategori: "BLUD", sebelum: 2351400000, sesudah: 0 },
+        { no: "2", uraian: "Pendapatan Hibah", kategori: "BLUD", sebelum: 0, sesudah: 0 },
+        { no: "3", uraian: "Pendapatan Kerjasama", kategori: "BLUD", sebelum: 0, sesudah: 0 },
+        { no: "4", uraian: "APBD (Bagi Hasil Pajak Rokok)", kategori: "APBD", sebelum: 375000000, sesudah: 0 },
+        { no: "5", uraian: "Lain-Lain PAD yang Sah BLUD", kategori: "BLUD", sebelum: 0, sesudah: 0 }
+      ],
+      belanjaHierarki: [
+        { kode: "5", uraian: "BELANJA DAERAH", level: 0, isParent: true },
+        { kode: "5.1", uraian: "BELANJA OPERASI", level: 1, isParent: true },
+        { kode: "5.1.01", uraian: "Belanja Pegawai", level: 2, isParent: true },
+        { kode: "5.1.01.99", uraian: "Belanja Pegawai BLUD", level: 3, isParent: true },
+        { kode: "5.1.01.99.099", uraian: "Belanja Pegawai BLUD", level: 4, isParent: true },
+        { kode: "5.1.01.99.099.09999", uraian: "Belanja Pegawai BLUD", level: 5, isParent: false },
+        { kode: "5.1.02", uraian: "Belanja Barang dan Jasa", level: 2, isParent: true },
+        { kode: "5.1.02.99", uraian: "Belanja Barang dan Jasa BLUD", level: 3, isParent: true },
+        { kode: "5.1.02.99.099", uraian: "Belanja Barang dan Jasa BLUD", level: 4, isParent: true },
+        { kode: "5.1.02.99.099.09999", uraian: "Belanja Barang dan Jasa BLUD", level: 5, isParent: true },
+        { kode: "5.1.02.02.019.00001", uraian: "Belanja Jasa Pelayanan Bagi ASN", level: 6, isParent: false },
+        { kode: "5.1.02.01.01", uraian: "Belanja Barang Habis Pakai", level: 5, isParent: true },
+        { kode: "5.1.02.01.01.0010", uraian: "Belanja Bahan-Isi Tabung Gas", level: 6, isParent: false },
+        { kode: "5.1.02.01.001.00024", uraian: "Belanja Alat/Bahan untuk Kegiatan Kantor-Alat Tulis Kantor", level: 6, isParent: false },
+        { kode: "5.1.02.01.001.00026", uraian: "Belanja Alat/Bahan untuk Kegiatan Kantor- Bahan Cetak", level: 6, isParent: false },
+        { kode: "5.1.02.01.001.00004", uraian: "Belanja Bahan-Bahan Bakar dan Pelumas", level: 6, isParent: false },
+        { kode: "5.1.02.01.001.00027", uraian: "Belanja Alat/Bahan untuk Kegiatan Kantor-Benda Pos", level: 6, isParent: false },
+        { kode: "5.1.02.01.001.00029", uraian: "Belanja Alat/Bahan untuk Kegiatan Kantor-Bahan Komputer", level: 6, isParent: false },
+        { kode: "5.1.02.01.001.00032", uraian: "Belanja Alat/Bahan untuk Kegiatan Kantor-Perlengkapan Dinas", level: 6, isParent: false },
+        { kode: "5.1.02.01.001.00035", uraian: "Belanja Alat/Bahan untuk Kegiatan Kantor- Suvenir/Cendera Mata", level: 6, isParent: false },
+        { kode: "5.1.02.01.001.00043", uraian: "Belanja Natura dan Pakan-Natura", level: 6, isParent: false },
+        { kode: "5.1.02.01.001.00052", uraian: "Belanja Makanan dan Minuman Rapat", level: 6, isParent: false },
+        { kode: "5.1.02.02", uraian: "Belanja Jasa", level: 5, isParent: true },
+        { kode: "5.1.02.02.001.00047", uraian: "Belanja Jasa Penyelenggaraan Acara", level: 6, isParent: false },
+        { kode: "5.1.02.02.001.00063", uraian: "Belanja Kawat/Faksimili/Internet/TV Berlangganan", level: 6, isParent: false },
+        { kode: "5.1.02.02.001.00003", uraian: "Honorarium Narasumber atau Pembahas, Moderator, Pembawa Acara, dan Panitia", level: 6, isParent: false },
+        { kode: "5.1.02.02.001.00029", uraian: "Belanja Jasa Tenaga Ahli", level: 6, isParent: false },
+        { kode: "5.1.02.02.001.00030", uraian: "Belanja Jasa Tenaga Kebersihan", level: 6, isParent: false },
+        { kode: "5.1.02.02.001.00050", uraian: "Belanja Jasa Kalibrasi", level: 6, isParent: false },
+        { kode: "5.1.02.02.001.00061", uraian: "Belanja Tagihan Listrik", level: 6, isParent: false },
+        { kode: "5.1.02.02.001.00067", uraian: "Belanja Pembayaran Pajak, Bea, dan Perizinan", level: 6, isParent: false },
+        { kode: "5.1.02.02.012.00001", uraian: "Belanja Kursus Singkat/Pelatihan", level: 6, isParent: false },
+        { kode: "5.1.02.03.002.00035", uraian: "Belanja Pemeliharaan Alat Angkutan-Alat Angkutan Darat Bermotor-Kendaraan Dinas Bermotor Perorangan", level: 6, isParent: false },
+        { kode: "5.1.02.03.003.00001", uraian: "Belanja Pemeliharaan Bangunan Gedung-Bangunan Gedung Tempat Kerja-Bangunan Gedung Kantor", level: 6, isParent: false },
+        { kode: "5.1.02.03.002.00121", uraian: "Belanja Pemeliharaan Alat Kantor dan Rumah Tangga-Alat Rumah Tangga-Alat Pendingin", level: 6, isParent: false },
+        { kode: "5.1.02.04", uraian: "Belanja Perjalanan Dinas", level: 2, isParent: true },
+        { kode: "5.1.02.04.01", uraian: "Belanja Perjalanan Dinas Dalam Negeri", level: 3, isParent: true },
+        { kode: "5.1.02.04.01.0001", uraian: "Belanja Perjalanan Dinas Biasa", level: 4, isParent: false },
+        { kode: "5.1.02.04.01.0003", uraian: "Belanja Perjalanan Dinas Dalam Kota", level: 4, isParent: false },
+        { kode: "5.2", uraian: "BELANJA MODAL", level: 1, isParent: true },
+        { kode: "5.2.02", uraian: "Belanja Modal Peralatan dan Mesin", level: 2, isParent: true },
+        { kode: "5.2.02.99", uraian: "Belanja Modal Peralatan dan Mesin BLUD", level: 3, isParent: true },
+        { kode: "5.2.02.99.099", uraian: "Belanja Modal Peralatan dan Mesin BLUD", level: 4, isParent: true },
+        { kode: "5.2.02.99.099.09999", uraian: "Belanja Modal Peralatan dan Mesin BLUD", level: 5, isParent: false }
+      ],
+      rincian: [
+        { kodeInduk: "5.1.01.99.099.09999", namaRekening: "Belanja Pegawai BLUD", kodeItem: "-", uraian: "Premi BPJS Kesehatan ASN", sumberDana: "Jasa Layanan BLUD", sebelum: 67233600, sesudah: 67233600 },
+        { kodeInduk: "5.1.02.02.019.00001", namaRekening: "Belanja Jasa Pelayanan Bagi ASN", kodeItem: "-", uraian: "Belanja Jasa Pelayanan Bagi ASN", sumberDana: "Jasa Layanan BLUD", sebelum: 1410840000, sesudah: 1410840000 },
+        { kodeInduk: "5.1.02.01.01.0010", namaRekening: "Belanja Bahan-Isi Tabung Gas", kodeItem: "1.1.12.01.01.0010.00035", uraian: "Oksigen 6 M3", sumberDana: "Jasa Layanan BLUD", sebelum: 184000, sesudah: 184000 },
+        { kodeInduk: "5.1.02.01.001.00024", namaRekening: "Belanja Alat/Bahan untuk Kegiatan Kantor-Alat Tulis Kantor", kodeItem: "1.1.12.01.03.0001.01798", uraian: "Binder Clip (isi 107)", sumberDana: "Jasa Layanan BLUD", sebelum: 60000, sesudah: 60000 },
+        { kodeInduk: "5.1.02.01.001.00024", namaRekening: "Belanja Alat/Bahan untuk Kegiatan Kantor-Alat Tulis Kantor", kodeItem: "1.1.12.01.03.0001.01778", uraian: "Buku Cek Bank Jatim", sumberDana: "Jasa Layanan BLUD", sebelum: 409000, sesudah: 409000 },
+        { kodeInduk: "5.1.02.01.001.00024", namaRekening: "Belanja Alat/Bahan untuk Kegiatan Kantor-Alat Tulis Kantor", kodeItem: "1.1.12.01.03.0001.01998", uraian: "Paper Clip Kecil", sumberDana: "Jasa Layanan BLUD", sebelum: 94400, sesudah: 94400 },
+        { kodeInduk: "5.1.02.01.001.00024", namaRekening: "Belanja Alat/Bahan untuk Kegiatan Kantor-Alat Tulis Kantor", kodeItem: "1.1.12.01.03.0001.01429", uraian: "Ball Point Pen (Snowman BP 7)", sumberDana: "Jasa Layanan BLUD", sebelum: 75000, sesudah: 75000 },
+        { kodeInduk: "5.1.02.01.001.00024", namaRekening: "Belanja Alat/Bahan untuk Kegiatan Kantor-Alat Tulis Kantor", kodeItem: "1.1.12.01.03.0001.01878", uraian: "Dokumen Keeper (isi 60)", sumberDana: "Jasa Layanan BLUD", sebelum: 350000, sesudah: 350000 },
+        { kodeInduk: "5.1.02.01.001.00024", namaRekening: "Belanja Alat/Bahan untuk Kegiatan Kantor-Alat Tulis Kantor", kodeItem: "1.1.12.01.03.0001.02054", uraian: "Refill Pentel (Warna Biru)", sumberDana: "Jasa Layanan BLUD", sebelum: 35000, sesudah: 35000 },
+        { kodeInduk: "5.1.02.01.001.00024", namaRekening: "Belanja Alat/Bahan untuk Kegiatan Kantor-Alat Tulis Kantor", kodeItem: "1.1.12.01.03.0001.02078", uraian: "Stabilo (Warna Standar)", sumberDana: "Jasa Layanan BLUD", sebelum: 95000, sesudah: 95000 },
+        { kodeInduk: "5.1.02.01.001.00024", namaRekening: "Belanja Alat/Bahan untuk Kegiatan Kantor-Alat Tulis Kantor", kodeItem: "1.1.12.01.03.0001.02092", uraian: "Sticky Note", sumberDana: "Jasa Layanan BLUD", sebelum: 7000, sesudah: 7000 },
+        { kodeInduk: "5.1.02.01.001.00026", namaRekening: "Belanja Alat/Bahan untuk Kegiatan Kantor- Bahan Cetak", kodeItem: "1.1.12.01.03.0003.01264", uraian: "Biaya Penjilidan (soft cover, jilid langsung ukuran folio)", sumberDana: "Jasa Layanan BLUD", sebelum: 280000, sesudah: 280000 },
+        { kodeInduk: "5.1.02.01.001.00026", namaRekening: "Belanja Alat/Bahan untuk Kegiatan Kantor- Bahan Cetak", kodeItem: "1.1.12.01.03.0003.01002", uraian: "Biaya Foto Copy", sumberDana: "Jasa Layanan BLUD", sebelum: 350000, sesudah: 350000 },
+        { kodeInduk: "5.1.02.01.001.00026", namaRekening: "Belanja Alat/Bahan untuk Kegiatan Kantor- Bahan Cetak", kodeItem: "1.1.12.01.03.0003.01349", uraian: "Cetak Kalender (Art Paper 120 Gram 4 Warna Uk. 65 x 57)", sumberDana: "Jasa Layanan BLUD", sebelum: 4600000, sesudah: 4600000 },
+        { kodeInduk: "5.1.02.01.001.00026", namaRekening: "Belanja Alat/Bahan untuk Kegiatan Kantor- Bahan Cetak", kodeItem: "1.1.12.01.03.0003.01452", uraian: "Stiker Uk. Folio Cetak 1/2/3/4 warna, 1000 Lembar", sumberDana: "Jasa Layanan BLUD", sebelum: 3000000, sesudah: 3000000 },
+        { kodeInduk: "5.1.02.01.001.00026", namaRekening: "Belanja Alat/Bahan untuk Kegiatan Kantor- Bahan Cetak", kodeItem: "1.1.12.01.03.0003.01140", uraian: "Leaflet Brosur Art Paper 150 Gr Cetak 2 Muka Full Colour", sumberDana: "Jasa Layanan BLUD", sebelum: 1000000, sesudah: 1000000 },
+        { kodeInduk: "5.1.02.01.001.00004", namaRekening: "Belanja Bahan-Bahan Bakar dan Pelumas", kodeItem: "1.1.12.01.01.0004.00142", uraian: "Pertamina DEX (BBM Non Subsidi)", sumberDana: "Jasa Layanan BLUD", sebelum: 21600000, sesudah: 21600000 },
+        { kodeInduk: "5.1.02.01.001.00004", namaRekening: "Belanja Bahan-Bahan Bakar dan Pelumas", kodeItem: "1.1.12.01.01.0004.00140", uraian: "Pertamax (BBM Non Subsidi)", sumberDana: "Jasa Layanan BLUD", sebelum: 3600000, sesudah: 3600000 },
+        { kodeInduk: "5.1.02.01.001.00027", namaRekening: "Belanja Alat/Bahan untuk Kegiatan Kantor-Benda Pos", kodeItem: "1.1.12.01.03.0004.00027", uraian: "Materai 10.000", sumberDana: "Jasa Layanan BLUD", sebelum: 1500000, sesudah: 1500000 },
+        { kodeInduk: "5.1.02.01.001.00029", namaRekening: "Belanja Alat/Bahan untuk Kegiatan Kantor-Bahan Komputer", kodeItem: "1.1.12.01.03.0006.01793", uraian: "Tinta Printer Hitam / Warna (Epson, HP Original)", sumberDana: "Jasa Layanan BLUD", sebelum: 4320000, sesudah: 4320000 },
+        { kodeInduk: "5.1.02.01.001.00032", namaRekening: "Belanja Alat/Bahan untuk Kegiatan Kantor-Perlengkapan Dinas", kodeItem: "1.1.12.01.03.0009.01806", uraian: "Pakaian Dinas Lapangan", sumberDana: "Jasa Layanan BLUD", sebelum: 6608000, sesudah: 6608000 },
+        { kodeInduk: "5.1.02.01.001.00035", namaRekening: "Belanja Alat/Bahan untuk Kegiatan Kantor- Suvenir/Cendera Mata", kodeItem: "1.1.12.01.03.0012.00091", uraian: "Souvenir", sumberDana: "Jasa Layanan BLUD", sebelum: 11100000, sesudah: 11100000 },
+        { kodeInduk: "5.1.02.01.001.00043", namaRekening: "Belanja Natura dan Pakan-Natura", kodeItem: "-", uraian: "Susu UHT 250 ml", sumberDana: "Jasa Layanan BLUD", sebelum: 16200000, sesudah: 16200000 },
+        { kodeInduk: "5.1.02.01.001.00043", namaRekening: "Belanja Natura dan Pakan-Natura", kodeItem: "1.1.12.01.07.0001.01832", uraian: "Air Mineral Botol", sumberDana: "Jasa Layanan BLUD", sebelum: 1392000, sesudah: 1392000 },
+        { kodeInduk: "5.1.02.01.001.00043", namaRekening: "Belanja Natura dan Pakan-Natura", kodeItem: "1.1.12.01.07.0001.01831", uraian: "Air Galon", sumberDana: "Jasa Layanan BLUD", sebelum: 5700000, sesudah: 5700000 },
+        { kodeInduk: "5.1.02.01.001.00043", namaRekening: "Belanja Natura dan Pakan-Natura", kodeItem: "1.1.12.01.07.0001.01706", uraian: "Permen", sumberDana: "Jasa Layanan BLUD", sebelum: 624000, sesudah: 624000 },
+        { kodeInduk: "5.1.02.02.001.00047", namaRekening: "Belanja Jasa Penyelenggaraan Acara", kodeItem: "8.1.02.02.01.0047.00028", uraian: "Jasa Penyelenggara Acara / Event Organizer (EO)", sumberDana: "Jasa Layanan BLUD", sebelum: 98800000, sesudah: 98800000 },
+        { kodeInduk: "5.1.02.02.001.00063", namaRekening: "Belanja Kawat/Faksimili/Internet/TV Berlangganan", kodeItem: "8.1.02.02.01.0063.00173", uraian: "Belanja pulsa internet", sumberDana: "Jasa Layanan BLUD", sebelum: 4020000, sesudah: 4020000 },
+        { kodeInduk: "5.1.02.02.001.00003", namaRekening: "Honorarium Narasumber atau Pembahas, Moderator, Pembawa Acara, dan Panitia", kodeItem: "8.1.02.02.01.0003.00022", uraian: "Honorarium Narasumber, Moderator, Pembawa Acara, dan Panitia", sumberDana: "Jasa Layanan BLUD", sebelum: 3952000, sesudah: 3952000 },
+        { kodeInduk: "5.1.02.03.002.00035", namaRekening: "Belanja Pemeliharaan Alat Angkutan-Alat Angkutan Darat Bermotor-Kendaraan Dinas Bermotor Perorangan", kodeItem: "-", uraian: "Biaya Service (Ganti Oli, Cuci, Vet, dll) Kendaraan Dinas", sumberDana: "Jasa Layanan BLUD", sebelum: 12000000, sesudah: 12000000 },
+        { kodeInduk: "5.1.02.03.003.00001", namaRekening: "Belanja Pemeliharaan Bangunan Gedung-Bangunan Gedung Tempat Kerja-Bangunan Gedung Kantor", kodeItem: "-", uraian: "Pemeliharaan Bangunan Gedung Tempat Kerja", sumberDana: "Jasa Layanan BLUD", sebelum: 100000000, sesudah: 100000000 },
+        { kodeInduk: "5.1.02.03.002.00121", namaRekening: "Belanja Pemeliharaan Alat Kantor dan Rumah Tangga-Alat Rumah Tangga-Alat Pendingin", kodeItem: "-", uraian: "Biaya Pemeliharaan Sarana Kantor (AC Split)", sumberDana: "Jasa Layanan BLUD", sebelum: 8540000, sesudah: 8540000 },
+        { kodeInduk: "5.1.02.04.01.0001", namaRekening: "Belanja Perjalanan Dinas Biasa", kodeItem: "-", uraian: "Belanja Perjalanan Dinas Biasa", sumberDana: "Jasa Layanan BLUD", sebelum: 184347000, sesudah: 184347000 },
+        { kodeInduk: "5.1.02.04.01.0003", namaRekening: "Belanja Perjalanan Dinas Dalam Kota", kodeItem: "-", uraian: "Belanja Perjalanan Dinas Dalam Kota", sumberDana: "Jasa Layanan BLUD", sebelum: 237400000, sesudah: 237400000 },
+        { kodeInduk: "5.2.02.99.099.09999", namaRekening: "Belanja Modal Peralatan dan Mesin BLUD", kodeItem: "-", uraian: "Belanja Modal Peralatan dan Mesin BLUD", sumberDana: "Jasa Layanan BLUD", sebelum: 141084000, sesudah: 141084000 },
+        { kodeInduk: "5.1.02.02.001.00050", namaRekening: "Belanja Jasa Kalibrasi", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Kalibrasi Electro Surgical Unit Analyzer Spesifikasi : Kalibrasi Alat Ukur Standar (1 Unit)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 3109000, sesudah: 3109000 },
+        { kodeInduk: "5.1.02.02.001.00050", namaRekening: "Belanja Jasa Kalibrasi", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Kalibrasi Mechanical Fetal Heart Spesifikasi : Kalibrasi Alat Ukur Standar (3 Paket x 0.457172342621259 %)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 7974000, sesudah: 7974000 },
+        { kodeInduk: "5.1.02.02.001.00050", namaRekening: "Belanja Jasa Kalibrasi", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Kalibrasi Digital Presure Meter Spesifikasi : Kalibrasi Alat Ukur Standar (4 Unit)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 5036000, sesudah: 5036000 },
+        { kodeInduk: "5.1.02.02.001.00050", namaRekening: "Belanja Jasa Kalibrasi", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Kalibrasi Digital Tachometer Spesifikasi : Kalibrasi Alat Ukur Standar (3 Unit)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 3210000, sesudah: 3210000 },
+        { kodeInduk: "5.1.02.02.001.00050", namaRekening: "Belanja Jasa Kalibrasi", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Belanja Jasa Kalibrasi Spesifikasi : Axle Load Tester / Timbangan (PNBP - Kalibrasi Alat) dari Kementerian Perhubungan. (15 Kali)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 15420000, sesudah: 15420000 },
+        { kodeInduk: "5.1.02.02.001.00050", namaRekening: "Belanja Jasa Kalibrasi", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Kalibrasi Electrical Safety Analyzer Spesifikasi : Kalibrasi Alat Ukur Standar (1 Unit x 0.35549179 %)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 2230000, sesudah: 2230000 },
+        { kodeInduk: "5.1.02.02.001.00050", namaRekening: "Belanja Jasa Kalibrasi", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Kalibrasi Flow Meter Analyzer Spesifikasi : Kalibrasi Alat Ukur Standar (2 Unit)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 8012000, sesudah: 8012000 },
+        { kodeInduk: "5.1.02.02.001.00050", namaRekening: "Belanja Jasa Kalibrasi", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Kalibrasi Infusion Device Analyzer Spesifikasi : Kalibrasi Alat Ukur Standar (1 Unit)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 11134000, sesudah: 11134000 },
+        { kodeInduk: "5.1.02.02.001.00050", namaRekening: "Belanja Jasa Kalibrasi", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Kalibrasi Incu Analyzer Spesifikasi : Kalibrasi Alat Ukur Standar (2 Unit)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 12430000, sesudah: 12430000 },
+        { kodeInduk: "5.1.02.02.001.00050", namaRekening: "Belanja Jasa Kalibrasi", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Kalibrasi Patien Simulator Spesifikasi : Kalibrasi Alat Ukur Standar (3 Unit)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 18444000, sesudah: 18444000 },
+        { kodeInduk: "5.1.02.02.001.00050", namaRekening: "Belanja Jasa Kalibrasi", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Kalibrasi Stopwatch Spesifikasi : Kalibrasi Alat Ukur Standar (2 Unit)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 1308000, sesudah: 1308000 },
+        { kodeInduk: "5.1.02.02.001.00050", namaRekening: "Belanja Jasa Kalibrasi", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Kalibrasi Defibrilator Analyzer Spesifikasi : Kalibrasi Alat Ukur Standar (2 Unit x 0.907329043 %)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 11278100, sesudah: 11278100 },
+        { kodeInduk: "5.1.02.02.001.00050", namaRekening: "Belanja Jasa Kalibrasi", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Kalibrasi Thermo Hygrometer Spesifikasi : Kalibrasi Alat Ukur Standar (4 Unit)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 4976000, sesudah: 4976000 },
+        { kodeInduk: "5.1.02.02.001.00050", namaRekening: "Belanja Jasa Kalibrasi", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Kalibrasi Luxmeter Spesifikasi : Kalibrasi Alat Ukur Standar (2 Unit)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 2224000, sesudah: 2224000 },
+        { kodeInduk: "5.1.02.02.001.00050", namaRekening: "Belanja Jasa Kalibrasi", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Kalibrasi Phototherapy Radiometer Spesifikasi : Kalibrasi Alat Ukur Standar (1 Unit)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 8855000, sesudah: 8855000 },
+        { kodeInduk: "5.1.02.02.001.00050", namaRekening: "Belanja Jasa Kalibrasi", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Kalibrasi Themperatur Data Loger Spesifikasi : Kalibrasi Alat Ukur Standar (1 Unit)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 3359000, sesudah: 3359000 },
+        { kodeInduk: "5.1.02.02.001.00050", namaRekening: "Belanja Jasa Kalibrasi", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Kalibrasi Pulse Oximeter Analizer Spesifikasi : Kalibrasi Alat Ukur Standar (1 Unit x 0.908812260536399)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 5930000, sesudah: 5930000 },
+        { kodeInduk: "5.1.02.02.001.00050", namaRekening: "Belanja Jasa Kalibrasi", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Uji Profisiensi Sphygmomanometer Spesifikasi : Uji Profisiensi Laboratorium Rujukan Terkareditasi (1 Kali)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 2455200, sesudah: 2455200 },
+        { kodeInduk: "5.1.02.02.001.00050", namaRekening: "Belanja Jasa Kalibrasi", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] UJi Profisiensi Centrifuge Spesifikasi : Uji Profisiensi Lab. Kalibrasi Laboratorium Rujukan Terkareditasi (1 Kali)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 3328600, sesudah: 3328600 },
+        { kodeInduk: "5.1.02.02.001.00050", namaRekening: "Belanja Jasa Kalibrasi", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Uji Profisiensi Suction Pump Spesifikasi : Uji Profisiensi Laboratorium Rujukan Terkareditasi (1 Kali)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 3184500, sesudah: 3184500 },
+        { kodeInduk: "5.1.02.02.001.00050", namaRekening: "Belanja Jasa Kalibrasi", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Uji Profisiensi Timbangan Bayi Spesifikasi : Uji Profisiensi Laboratorium Rujukan Terkareditasi (1 Kali)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 2492600, sesudah: 2492600 },
+        { kodeInduk: "5.1.02.04.01.0001", namaRekening: "Belanja Perjalanan Dinas Biasa", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Uang Harian Perjalanan Dinas Luar Wilayah Provinsi Jawa Timur Spesifikasi : D.K.I. JAKARTA (6 Orang / Hari)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 3180000, sesudah: 3180000 },
+        { kodeInduk: "5.1.02.04.01.0001", namaRekening: "Belanja Perjalanan Dinas Biasa", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Biaya Taksi Perjalanan Dinas Dalam Negeri Spesifikasi : D.K.I. Jakarta (6 Orang / Kali)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 1536000, sesudah: 1536000 },
+        { kodeInduk: "5.1.02.04.01.0001", namaRekening: "Belanja Perjalanan Dinas Biasa", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Biaya Taksi Perjalanan Dinas Dalam Negeri Spesifikasi : Jawa Timur (6 Orang / Kali)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 1398000, sesudah: 1398000 },
+        { kodeInduk: "5.1.02.04.01.0001", namaRekening: "Belanja Perjalanan Dinas Biasa", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Biaya Tiket Kereta Api (PP) Spesifikasi : Eksekutif (Tingkat A, B, dan C) Malang - Jakarta (6 Orang / PP)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 11400000, sesudah: 11400000 },
+        { kodeInduk: "5.1.02.04.01.0001", namaRekening: "Belanja Perjalanan Dinas Biasa", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Pejabat Pengawas/Eselon IV, PNS Golongan III/II/I, dan PPPK Spesifikasi : D.K.I. JAKARTA (6 Orang / Hari)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 4380000, sesudah: 4380000 },
+        { kodeInduk: "5.1.02.04.01.0001", namaRekening: "Belanja Perjalanan Dinas Biasa", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Uang Harian Perjalanan Dinas Luar Wilayah Provinsi Jawa Timur Spesifikasi : D.K.I. JAKARTA (8 Orang / Hari)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 4240000, sesudah: 4240000 },
+        { kodeInduk: "5.1.02.04.01.0001", namaRekening: "Belanja Perjalanan Dinas Biasa", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Biaya Taksi Perjalanan Dinas Dalam Negeri Spesifikasi : D.K.I. Jakarta (4 Orang / Kali)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 1024000, sesudah: 1024000 },
+        { kodeInduk: "5.1.02.04.01.0001", namaRekening: "Belanja Perjalanan Dinas Biasa", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Biaya Taksi Perjalanan Dinas Dalam Negeri Spesifikasi : Jawa Timur (4 Orang / Kali)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 932000, sesudah: 932000 },
+        { kodeInduk: "5.1.02.04.01.0001", namaRekening: "Belanja Perjalanan Dinas Biasa", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Biaya Tiket Kereta Api (PP) Spesifikasi : Eksekutif (Tingkat A, B, dan C) Malang - Jakarta (4 pp)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 7600000, sesudah: 7600000 },
+        { kodeInduk: "5.1.02.04.01.0001", namaRekening: "Belanja Perjalanan Dinas Biasa", kodeItem: "1.02.02.2.01.0015", uraian: "[1.02.02.2.01.0015] Biaya Penginapan Perjalanan Dinas Dalam Negeri bagi Pejabat Pengawas/Eselon IV, PNS Golongan III/II/I, dan PPPK Spesifikasi : D.K.I. JAKARTA (4 Orang / Hari)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 2920000, sesudah: 2920000 },
+        { kodeInduk: "5.1.02.01.001.00052", namaRekening: "Belanja Makanan dan Minuman Rapat", kodeItem: "1.02.02.2.02.0034", uraian: "[1.02.02.2.02.0034] Konsumsi Rapat/Kegiatan Biasa Spesifikasi : Makan (40 Orang / Kegiatan)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 1200000, sesudah: 1200000 },
+        { kodeInduk: "5.1.02.01.001.00052", namaRekening: "Belanja Makanan dan Minuman Rapat", kodeItem: "1.02.02.2.02.0034", uraian: "[1.02.02.2.02.0034] Konsumsi Rapat/Kegiatan Biasa Spesifikasi : Kudapan (Snack) (40 Orang / Kegiatan)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 600000, sesudah: 600000 },
+        { kodeInduk: "5.1.02.02.001.00003", namaRekening: "Honorarium Narasumber atau Pembahas, Moderator, Pembawa Acara, dan Panitia", kodeItem: "1.02.02.2.02.0034", uraian: "[1.02.02.2.02.0034] Honorarium Narasumber/Pembahas/Moderator/Pembawa Acara Spesifikasi : Pejabat Eselon II Kementerian/Lembaga/Provinsi (10 Orang / Jam)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 10000000, sesudah: 10000000 },
+        { kodeInduk: "5.1.02.02.001.00029", namaRekening: "Belanja Jasa Tenaga Ahli", kodeItem: "1.02.02.2.02.0034", uraian: "[1.02.02.2.02.0034] Jasa Assesmen Akreditasi Komite Akreditasi Nasional (KAN) Spesifikasi : - (5 Orang / Hari)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 17290000, sesudah: 17290000 },
+        { kodeInduk: "5.1.02.02.001.00029", namaRekening: "Belanja Jasa Tenaga Ahli", kodeItem: "1.02.02.2.02.0034", uraian: "[1.02.02.2.02.0034] Penyusunan Dokumen Spesifikasi : Dokumen Kajian (1 Dokumen x 0.821255060728745 %)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 40570000, sesudah: 40570000 },
+        { kodeInduk: "5.1.02.02.001.00029", namaRekening: "Belanja Jasa Tenaga Ahli", kodeItem: "1.02.02.2.02.0034", uraian: "[1.02.02.2.02.0034] Layanan Penyimpanan Data Awan (Google Drive) Spesifikasi : 2TB CLOUD STORAGE (1 Tahun)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 1976000, sesudah: 1976000 },
+        { kodeInduk: "5.1.02.02.001.00030", namaRekening: "Belanja Jasa Tenaga Kebersihan", kodeItem: "1.02.02.2.02.0034", uraian: "[1.02.02.2.02.0034] Jasa kebersihan Spesifikasi : Meliputi jasa dan bahan (12 Bulan)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 33696000, sesudah: 33696000 },
+        { kodeInduk: "5.1.02.02.001.00061", namaRekening: "Belanja Tagihan Listrik", kodeItem: "1.02.02.2.02.0034", uraian: "[1.02.02.2.02.0034] BIAYA LANGGANAN LISTRIK Spesifikasi : OPD yang berdiri sendiri (24 Bulan)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 36984000, sesudah: 36984000 },
+        { kodeInduk: "5.1.02.02.001.00067", namaRekening: "Belanja Pembayaran Pajak, Bea, dan Perizinan", kodeItem: "1.02.02.2.02.0034", uraian: "[1.02.02.2.02.0034] Pajak STNK Roda 4 Spesifikasi : - (2 Tahun)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 5088000, sesudah: 5088000 },
+        { kodeInduk: "5.1.02.02.012.00001", namaRekening: "Belanja Kursus Singkat/Pelatihan", kodeItem: "1.02.02.2.02.0034", uraian: "[1.02.02.2.02.0034] Belanja Kursus Singkat/Pelatihan Spesifikasi : Per Orang (4 Orang)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 27664000, sesudah: 27664000 },
+        { kodeInduk: "5.1.02.02.012.00001", namaRekening: "Belanja Kursus Singkat/Pelatihan", kodeItem: "1.02.02.2.02.0034", uraian: "[1.02.02.2.02.0034] Uang Harian Pendidikan dan Pelatihan Spesifikasi : D.K.I. JAKARTA (8 Orang / Hari)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 1280000, sesudah: 1280000 },
+        { kodeInduk: "5.1.02.04.01.0001", namaRekening: "Belanja Perjalanan Dinas Biasa", kodeItem: "1.02.02.2.02.0034", uraian: "[1.02.02.2.02.0034] Biaya Tiket Pesawat Perjalanan Dinas Dalam Negeri Kelas Ekonomi (Tingkat B, C, dan D) Spesifikasi : JAKARTA - MALANG (6 pp)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 16170000, sesudah: 16170000 },
+        { kodeInduk: "5.1.02.04.01.0001", namaRekening: "Belanja Perjalanan Dinas Biasa", kodeItem: "1.02.02.2.02.0034", uraian: "[1.02.02.2.02.0034] Biaya Taksi Perjalanan Dinas Dalam Negeri Spesifikasi : D.K.I. Jakarta (6 Orang / Kali)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 1536000, sesudah: 1536000 },
+        { kodeInduk: "5.1.02.04.01.0001", namaRekening: "Belanja Perjalanan Dinas Biasa", kodeItem: "1.02.02.2.02.0034", uraian: "[1.02.02.2.02.0034] Biaya Taksi Perjalanan Dinas Dalam Negeri Spesifikasi : Jawa Timur (6 Orang / Kali)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 1398000, sesudah: 1398000 },
+        { kodeInduk: "5.1.02.04.01.0001", namaRekening: "Belanja Perjalanan Dinas Biasa", kodeItem: "1.02.02.2.02.0034", uraian: "[1.02.02.2.02.0034] Pejabat Pengawas/Eselon IV, PNS Golongan III/II/I, dan PPPK Spesifikasi : D.K.I. JAKARTA (4 Orang / Hari)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 2920000, sesudah: 2920000 },
+        { kodeInduk: "5.1.02.04.01.0001", namaRekening: "Belanja Perjalanan Dinas Biasa", kodeItem: "1.02.02.2.02.0034", uraian: "[1.02.02.2.02.0034] Biaya Penginapan Dalam Wilayah Provinsi Jawa Timur Spesifikasi : Pejabat Pengawas/Eselon IV, PNS Golongan III/II/I, dan PPPK (2 Orang / Hari)", sumberDana: "APBD (Bagi Hasil Pajak Rokok)", sebelum: 1628000, sesudah: 1628000 }
+      ]
+    };
+
+    const SUMBER_OPTIONS = [
+      "Jasa Layanan BLUD",
+      "Hibah BLUD",
+      "Kerjasama BLUD",
+      "Lain-Lain PAD BLUD",
+      "APBD (Bagi Hasil Pajak Rokok)",
+      "APBD"
+    ];
+
+    let state = JSON.parse(localStorage.getItem('sip_rba_kalibrasi_v6')) || structuredClone(DEFAULT_DATA);
+    let chartSummary, chartBelanja;
+
+    const rp = (n) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n || 0);
+    const num = (n) => new Intl.NumberFormat('id-ID').format(n || 0);
+    const isAPBD = (sumber) => String(sumber || '').toUpperCase().includes('APBD');
+    const getKategoriPend = (p) => p.kategori ? p.kategori : (isAPBD(p.uraian) ? 'APBD' : 'BLUD');
+
+    function openTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById('tab-' + tabId).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        if (b.dataset.tab === tabId) {
+          b.classList.add('border-amber-400', 'text-white');
+          b.classList.remove('border-transparent', 'text-emerald-100');
+        } else {
+          b.classList.remove('border-amber-400', 'text-white');
+          b.classList.add('border-transparent', 'text-emerald-100');
+        }
+      });
+      renderAll();
+    }
+
+    function saveLocal() {
+      localStorage.setItem('sip_rba_kalibrasi_v6', JSON.stringify(state));
+      document.getElementById('syncStatus').textContent = 'Tersimpan Lokal';
+    }
+
+    function getTotals() {
+      let pendBludSeb = 0, pendBludSes = 0, pendApbdSeb = 0, pendApbdSes = 0;
+      state.pendapatan.forEach(p => {
+        if (getKategoriPend(p) === 'APBD') {
+          pendApbdSeb += Number(p.sebelum || 0);
+          pendApbdSes += Number(p.sesudah || 0);
+        } else {
+          pendBludSeb += Number(p.sebelum || 0);
+          pendBludSes += Number(p.sesudah || 0);
+        }
+      });
+
+      let belBludSeb = 0, belBludSes = 0, belApbdSeb = 0, belApbdSes = 0;
+      let countBlud = 0, countApbd = 0;
+      state.rincian.forEach(r => {
+        if (isAPBD(r.sumberDana)) {
+          belApbdSeb += Number(r.sebelum || 0);
+          belApbdSes += Number(r.sesudah || 0);
+          countApbd++;
+        } else {
+          belBludSeb += Number(r.sebelum || 0);
+          belBludSes += Number(r.sesudah || 0);
+          countBlud++;
+        }
+      });
+
+      const pendSeb = pendBludSeb + pendApbdSeb;
+      const pendSes = pendBludSes + pendApbdSes;
+      const belSeb = belBludSeb + belApbdSeb;
+      const belSes = belBludSes + belApbdSes;
+
+      return {
+        pendBludSeb, pendBludSes, pendApbdSeb, pendApbdSes, pendSeb, pendSes,
+        belBludSeb, belBludSes, belApbdSeb, belApbdSes, belSeb, belSes,
+        surBludSeb: pendBludSeb - belBludSeb, surBludSes: pendBludSes - belBludSes,
+        surApbdSeb: pendApbdSeb - belApbdSeb, surApbdSes: pendApbdSes - belApbdSes,
+        surSeb: pendSeb - belSeb, surSes: pendSes - belSes,
+        countBlud, countApbd
+      };
+    }
+
+    // Aggregate belanja by kode rekening for a specific source ('BLUD' | 'APBD')
+    function aggregateByKode(kode, filterSource) {
+      const items = state.rincian.filter(r => {
+        const srcMatch = filterSource === 'APBD' ? isAPBD(r.sumberDana) : !isAPBD(r.sumberDana);
+        if (!srcMatch) return false;
+        const rk = String(r.kodeInduk || '').trim();
+        return rk === kode || rk.startsWith(kode + '.');
+      });
+      const sebelum = items.reduce((s, r) => s + Number(r.sebelum || 0), 0);
+      const sesudah = items.reduce((s, r) => s + Number(r.sesudah || 0), 0);
+      return { sebelum, sesudah, diff: sesudah - sebelum, count: items.length };
+    }
+
+    function renderAll() {
+      const t = getTotals();
+      document.getElementById('kpiPendSebelum').textContent = rp(t.pendSeb);
+      document.getElementById('kpiPendSplit').textContent = `BLUD: ${rp(t.pendBludSeb)} | APBD: ${rp(t.pendApbdSeb)}`;
+      document.getElementById('kpiBelSebelum').textContent = rp(t.belSeb);
+      document.getElementById('kpiBelSplit').textContent = `BLUD: ${rp(t.belBludSeb)} | APBD: ${rp(t.belApbdSeb)}`;
+      document.getElementById('kpiSurplusSebelum').textContent = rp(t.surSeb);
+      document.getElementById('kpiSurplusSesudah').textContent = 'Sesudah PAK: ' + rp(t.surSes);
+      document.getElementById('kpiItemCount').textContent = state.rincian.length + ' Item';
+      document.getElementById('kpiItemSplit').textContent = `BLUD: ${t.countBlud} | APBD: ${t.countApbd}`;
+
+      renderPendapatan(t);
+      renderRbaBelanja(t);
+      renderPergeseran(t);
+      renderBelanjaHierarki(t);
+      renderRincian(t);
+      renderCharts(t);
+      renderPrintRBA(t);
+      renderBeritaAcara(t);
+    }
+
+    function renderPendapatan(t) {
+      const rows = state.pendapatan.map((p, i) => {
+        const kat = getKategoriPend(p);
+        const badge = kat === 'APBD'
+          ? '<span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[11px] font-semibold">APBD</span>'
+          : '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-semibold">BLUD</span>';
+        return `
+        <tr>
+          <td class="text-center">${p.no}</td>
+          <td class="font-medium">${p.uraian}</td>
+          <td class="text-center">${badge}</td>
+          <td><input type="number" value="${p.sebelum}" onchange="state.pendapatan[${i}].sebelum=Number(this.value)||0; saveLocal(); renderAll();" class="w-full text-right border border-slate-200 rounded px-2 py-1" /></td>
+          <td><input type="number" value="${p.sesudah}" onchange="state.pendapatan[${i}].sesudah=Number(this.value)||0; saveLocal(); renderAll();" class="w-full text-right border border-slate-200 rounded px-2 py-1" /></td>
+          <td class="text-right font-mono">${num((p.sesudah||0)-(p.sebelum||0))}</td>
+        </tr>`;
+      }).join('') + `
+        <tr class="font-semibold bg-emerald-50/70">
+          <td colspan="3">Subtotal Pendapatan BLUD</td>
+          <td class="text-right">${num(t.pendBludSeb)}</td>
+          <td class="text-right">${num(t.pendBludSes)}</td>
+          <td class="text-right">${num(t.pendBludSes - t.pendBludSeb)}</td>
+        </tr>
+        <tr class="font-semibold bg-sky-50/70">
+          <td colspan="3">Subtotal Pendapatan APBD</td>
+          <td class="text-right">${num(t.pendApbdSeb)}</td>
+          <td class="text-right">${num(t.pendApbdSes)}</td>
+          <td class="text-right">${num(t.pendApbdSes - t.pendApbdSeb)}</td>
+        </tr>
+        <tr class="font-bold bg-slate-100">
+          <td colspan="3">JUMLAH PENDAPATAN (BLUD + APBD)</td>
+          <td class="text-right">${num(t.pendSeb)}</td>
+          <td class="text-right">${num(t.pendSes)}</td>
+          <td class="text-right">${num(t.pendSes - t.pendSeb)}</td>
+        </tr>`;
+      document.getElementById('tbodyPendapatan').innerHTML = rows;
+    }
+
+    function buildRbaBelanjaRows(source, totalSeb, totalSes) {
+      let html = '';
+      state.belanjaHierarki.forEach(b => {
+        const agg = aggregateByKode(b.kode, source);
+        if (agg.sebelum === 0 && agg.sesudah === 0) return;
+        html += `
+        <tr class="${b.isParent ? 'font-bold bg-slate-50' : ''}">
+          <td class="font-mono text-xs">${b.kode}</td>
+          <td style="padding-left:${b.level * 12 + 8}px">${b.uraian}</td>
+          <td class="text-right">${num(agg.sebelum)}</td>
+          <td class="text-right">${num(agg.sesudah)}</td>
+          <td class="text-right">${num(agg.diff)}</td>
+        </tr>`;
+      });
+      if (!html) {
+        html = `<tr><td colspan="5" class="text-center text-slate-400 italic py-4">Belum ada rekening belanja dari sumber dana ${source}. Ubah kolom Sumber Dana di Sheet Rincian Belanja jika diperlukan.</td></tr>`;
+      }
+      const bg = source === 'APBD' ? 'bg-sky-50 text-sky-900' : 'bg-emerald-50 text-emerald-900';
+      html += `
+      <tr class="font-bold ${bg}">
+        <td colspan="2">TOTAL BELANJA ${source}</td>
+        <td class="text-right">${num(totalSeb)}</td>
+        <td class="text-right">${num(totalSes)}</td>
+        <td class="text-right">${num(totalSes - totalSeb)}</td>
+      </tr>`;
+      return html;
+    }
+
+    function renderRbaBelanja(t) {
+      document.getElementById('tbodyRbaBelanjaBLUD').innerHTML = buildRbaBelanjaRows('BLUD', t.belBludSeb, t.belBludSes);
+      document.getElementById('tbodyRbaBelanjaAPBD').innerHTML = buildRbaBelanjaRows('APBD', t.belApbdSeb, t.belApbdSes);
+      document.getElementById('tbodyRbaBelanjaSummary').innerHTML = `
+        <tr class="bg-emerald-50/50">
+          <td class="font-semibold">Total Belanja Sumber Dana BLUD</td>
+          <td class="text-right">${num(t.belBludSeb)}</td>
+          <td class="text-right">${num(t.belBludSes)}</td>
+          <td class="text-right">${num(t.belBludSes - t.belBludSeb)}</td>
+        </tr>
+        <tr class="bg-sky-50/50">
+          <td class="font-semibold">Total Belanja Sumber Dana APBD</td>
+          <td class="text-right">${num(t.belApbdSeb)}</td>
+          <td class="text-right">${num(t.belApbdSes)}</td>
+          <td class="text-right">${num(t.belApbdSes - t.belApbdSeb)}</td>
+        </tr>
+        <tr class="font-bold bg-slate-100">
+          <td>TOTAL KESELURUHAN BELANJA (BLUD + APBD)</td>
+          <td class="text-right">${num(t.belSeb)}</td>
+          <td class="text-right">${num(t.belSes)}</td>
+          <td class="text-right">${num(t.belSes - t.belSeb)}</td>
+        </tr>`;
+    }
+
+    function buildPergeseranRows(source) {
+      let html = '';
+      state.belanjaHierarki.forEach(b => {
+        const agg = aggregateByKode(b.kode, source);
+        if (agg.sebelum === 0 && agg.sesudah === 0) return;
+        html += `
+        <tr class="${b.isParent ? 'font-bold bg-slate-50' : ''}">
+          <td class="font-mono text-[11px]">${b.kode}</td>
+          <td style="padding-left:${b.level * 10 + 8}px">${b.uraian}</td>
+          <td class="text-right">${num(agg.sebelum)}</td>
+          <td class="text-right">${num(agg.sesudah)}</td>
+          <td class="text-right font-semibold ${agg.diff < 0 ? 'text-rose-700' : agg.diff > 0 ? 'text-emerald-700' : ''}">${num(agg.diff)}</td>
+        </tr>`;
+      });
+      if (!html) {
+        return `<tr><td colspan="5" class="text-center text-slate-400 italic py-4">Tidak ada rekening belanja pada sumber dana ${source}.</td></tr>`;
+      }
+      const totAgg = aggregateByKode('5', source);
+      const bg = source === 'APBD' ? 'bg-sky-50 text-sky-900' : 'bg-emerald-50 text-emerald-900';
+      return html + `
+      <tr class="font-bold ${bg}">
+        <td colspan="2">TOTAL BELANJA ${source}</td>
+        <td class="text-right">${num(totAgg.sebelum)}</td>
+        <td class="text-right">${num(totAgg.sesudah)}</td>
+        <td class="text-right">${num(totAgg.diff)}</td>
+      </tr>`;
+    }
+
+    function renderPergeseran(t) {
+      t = t || getTotals();
+      const diffBlud = t.belBludSes - t.belBludSeb;
+      const diffApbd = t.belApbdSes - t.belApbdSeb;
+      const diffTot = t.belSes - t.belSeb;
+      document.getElementById('kpiGeserBLUD').textContent = rp(diffBlud);
+      document.getElementById('kpiGeserBLUDDetail').textContent = `Sebelum Perubahan: ${rp(t.belBludSeb)} → Setelah Perubahan: ${rp(t.belBludSes)}`;
+      document.getElementById('kpiGeserAPBD').textContent = rp(diffApbd);
+      document.getElementById('kpiGeserAPBDDetail').textContent = `Sebelum Perubahan: ${rp(t.belApbdSeb)} → Setelah Perubahan: ${rp(t.belApbdSes)}`;
+      document.getElementById('kpiGeserTotal').textContent = rp(diffTot);
+      document.getElementById('kpiGeserTotalDetail').textContent = `Sebelum Perubahan: ${rp(t.belSeb)} → Setelah Perubahan: ${rp(t.belSes)}`;
+
+      const hariEl = document.getElementById('geserBaHari');
+      const tglEl = document.getElementById('geserBaTanggal');
+      const thnEl = document.getElementById('geserBaTahun');
+      if (hariEl) document.getElementById('geserHariText').textContent = hariEl.value;
+      if (tglEl) document.getElementById('geserTanggalText').textContent = tglEl.value;
+      const thnVal = thnEl ? thnEl.value : state.tahunAnggaran;
+      document.getElementById('geserTaText').textContent = thnVal;
+      document.querySelectorAll('.geser-ta-inline').forEach(el => el.textContent = thnVal);
+
+      document.getElementById('tbodyPergeseranBLUD').innerHTML = buildPergeseranRows('BLUD');
+      document.getElementById('tbodyPergeseranAPBD').innerHTML = buildPergeseranRows('APBD');
+      document.getElementById('tbodyPergeseranSummary').innerHTML = `
+        <tr class="bg-emerald-50/60">
+          <td class="font-semibold">Total Belanja Sumber Dana BLUD</td>
+          <td class="text-right">${num(t.belBludSeb)}</td>
+          <td class="text-right">${num(t.belBludSes)}</td>
+          <td class="text-right font-semibold ${diffBlud < 0 ? 'text-rose-700' : diffBlud > 0 ? 'text-emerald-700' : ''}">${num(diffBlud)}</td>
+        </tr>
+        <tr class="bg-sky-50/60">
+          <td class="font-semibold">Total Belanja Sumber Dana APBD</td>
+          <td class="text-right">${num(t.belApbdSeb)}</td>
+          <td class="text-right">${num(t.belApbdSes)}</td>
+          <td class="text-right font-semibold ${diffApbd < 0 ? 'text-rose-700' : diffApbd > 0 ? 'text-emerald-700' : ''}">${num(diffApbd)}</td>
+        </tr>
+        <tr class="font-bold bg-slate-100">
+          <td>TOTAL KESELURUHAN BELANJA (BLUD + APBD)</td>
+          <td class="text-right">${num(t.belSeb)}</td>
+          <td class="text-right">${num(t.belSes)}</td>
+          <td class="text-right">${num(diffTot)}</td>
+        </tr>`;
+    }
+
+    function renderBelanjaHierarki(t) {
+      const rows = state.belanjaHierarki.map(b => {
+        const blud = aggregateByKode(b.kode, 'BLUD');
+        const apbd = aggregateByKode(b.kode, 'APBD');
+        const totSeb = blud.sebelum + apbd.sebelum;
+        const totSes = blud.sesudah + apbd.sesudah;
+        return `
+        <tr class="${b.isParent ? 'font-bold bg-slate-50' : ''}">
+          <td class="font-mono">${b.kode}</td>
+          <td style="padding-left:${b.level * 10 + 6}px">${b.uraian}</td>
+          <td class="text-right">${blud.sebelum ? num(blud.sebelum) : '-'}</td>
+          <td class="text-right">${apbd.sebelum ? num(apbd.sebelum) : '-'}</td>
+          <td class="text-right bg-slate-100 font-semibold">${num(totSeb)}</td>
+          <td class="text-right">${blud.sesudah ? num(blud.sesudah) : '-'}</td>
+          <td class="text-right">${apbd.sesudah ? num(apbd.sesudah) : '-'}</td>
+          <td class="text-right bg-slate-100 font-semibold">${num(totSes)}</td>
+          <td class="text-right bg-amber-50">${num(totSes - totSeb)}</td>
+        </tr>`;
+      }).join('') + `
+      <tr class="font-bold bg-emerald-100">
+        <td colspan="2" class="text-center">JUMLAH</td>
+        <td class="text-right">${num(t.belBludSeb)}</td>
+        <td class="text-right">${num(t.belApbdSeb)}</td>
+        <td class="text-right">${num(t.belSeb)}</td>
+        <td class="text-right">${num(t.belBludSes)}</td>
+        <td class="text-right">${num(t.belApbdSes)}</td>
+        <td class="text-right">${num(t.belSes)}</td>
+        <td class="text-right">${num(t.belSes - t.belSeb)}</td>
+      </tr>`;
+      document.getElementById('tbodyBelanjaHierarki').innerHTML = rows;
+    }
+
+    function renderRincian(t) {
+      const rows = state.rincian.map((r, i) => {
+        const opts = SUMBER_OPTIONS.map(opt =>
+          `<option value="${opt}" ${r.sumberDana === opt ? 'selected' : ''}>${opt}</option>`
+        ).join('');
+        const extraOpt = SUMBER_OPTIONS.includes(r.sumberDana) ? '' : `<option value="${r.sumberDana}" selected>${r.sumberDana}</option>`;
+        return `
+        <tr class="${isAPBD(r.sumberDana) ? 'bg-sky-50/40' : ''}">
+          <td class="font-mono"><input type="text" value="${r.kodeInduk}" onchange="state.rincian[${i}].kodeInduk=this.value; saveLocal(); renderAll();" class="w-full border border-slate-200 rounded px-1 py-0.5 text-[11px]" /></td>
+          <td><input type="text" value="${r.namaRekening}" onchange="state.rincian[${i}].namaRekening=this.value; saveLocal();" class="w-full border border-slate-200 rounded px-1 py-0.5 text-[11px]" /></td>
+          <td class="font-mono"><input type="text" value="${r.kodeItem}" onchange="state.rincian[${i}].kodeItem=this.value; saveLocal();" class="w-full border border-slate-200 rounded px-1 py-0.5 text-[11px]" /></td>
+          <td><input type="text" value="${r.uraian}" onchange="state.rincian[${i}].uraian=this.value; saveLocal();" class="w-full border border-slate-200 rounded px-1 py-0.5 text-[11px]" /></td>
+          <td>
+            <select onchange="state.rincian[${i}].sumberDana=this.value; saveLocal(); renderAll();" class="w-full border border-slate-300 rounded px-1 py-0.5 text-[11px] bg-white">
+              ${opts}${extraOpt}
+            </select>
+          </td>
+          <td><input type="number" value="${r.sebelum}" onchange="state.rincian[${i}].sebelum=Number(this.value)||0; saveLocal(); renderAll();" class="w-full text-right border border-slate-200 rounded px-1 py-0.5 text-[11px]" /></td>
+          <td><input type="number" value="${r.sesudah}" onchange="state.rincian[${i}].sesudah=Number(this.value)||0; saveLocal(); renderAll();" class="w-full text-right border border-slate-200 rounded px-1 py-0.5 text-[11px]" /></td>
+          <td class="text-right font-mono">${num((r.sesudah||0)-(r.sebelum||0))}</td>
+          <td class="text-center"><button onclick="state.rincian.splice(${i},1); saveLocal(); renderAll();" class="text-rose-600 hover:underline">Hapus</button></td>
+        </tr>`;
+      }).join('') + `
+      <tr class="font-semibold bg-emerald-50">
+        <td colspan="5" class="text-right">SUBTOTAL BELANJA BLUD (${t.countBlud} ITEM)</td>
+        <td class="text-right">${num(t.belBludSeb)}</td>
+        <td class="text-right">${num(t.belBludSes)}</td>
+        <td class="text-right">${num(t.belBludSes - t.belBludSeb)}</td>
+        <td></td>
+      </tr>
+      <tr class="font-semibold bg-sky-50">
+        <td colspan="5" class="text-right">SUBTOTAL BELANJA APBD (${t.countApbd} ITEM)</td>
+        <td class="text-right">${num(t.belApbdSeb)}</td>
+        <td class="text-right">${num(t.belApbdSes)}</td>
+        <td class="text-right">${num(t.belApbdSes - t.belApbdSeb)}</td>
+        <td></td>
+      </tr>
+      <tr class="font-bold bg-slate-100">
+        <td colspan="5" class="text-right">TOTAL RINCIAN BELANJA (${state.rincian.length} ITEM)</td>
+        <td class="text-right">${num(t.belSeb)}</td>
+        <td class="text-right">${num(t.belSes)}</td>
+        <td class="text-right">${num(t.belSes - t.belSeb)}</td>
+        <td></td>
+      </tr>`;
+      document.getElementById('tbodyRincian').innerHTML = rows;
+    }
+
+    function addRincianRow(defaultSumber) {
+      state.rincian.push({
+        kodeInduk: "5.1.02.99.099.09999",
+        namaRekening: defaultSumber === 'APBD' ? "Belanja Barang dan Jasa APBD" : "Belanja Barang dan Jasa BLUD",
+        kodeItem: "-",
+        uraian: "Item Belanja Baru (" + defaultSumber + ")",
+        sumberDana: defaultSumber,
+        sebelum: 0,
+        sesudah: 0
+      });
+      saveLocal();
+      renderAll();
+    }
+
+    function renderCharts(t) {
+      const ctx1 = document.getElementById('chartSummary').getContext('2d');
+      if (chartSummary) chartSummary.destroy();
+      chartSummary = new Chart(ctx1, {
+        type: 'bar',
+        data: {
+          labels: ['Pendapatan BLUD', 'Pendapatan APBD', 'Belanja BLUD', 'Belanja APBD'],
+          datasets: [
+            { label: 'Sebelum PAK', data: [t.pendBludSeb, t.pendApbdSeb, t.belBludSeb, t.belApbdSeb], backgroundColor: '#0f766e' },
+            { label: 'Sesudah PAK', data: [t.pendBludSes, t.pendApbdSes, t.belBludSes, t.belApbdSes], backgroundColor: '#f59e0b' }
+          ]
+        },
+        options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+      });
+
+      const ctx2 = document.getElementById('chartBelanja').getContext('2d');
+      if (chartBelanja) chartBelanja.destroy();
+      chartBelanja = new Chart(ctx2, {
+        type: 'doughnut',
+        data: {
+          labels: ['Belanja Sumber Dana BLUD', 'Belanja Sumber Dana APBD'],
+          datasets: [{ data: [t.belBludSeb, t.belApbdSeb], backgroundColor: ['#0f766e', '#0284c7'] }]
+        },
+        options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+      });
+    }
+
+    function renderPrintRBA(t) {
+      document.querySelectorAll('.ta-span').forEach(el => el.textContent = state.tahunAnggaran);
+      let rows = `
+      <tr class="font-bold bg-slate-100">
+        <td class="border border-black px-2 py-1">1</td>
+        <td class="border border-black px-2 py-1">PENDAPATAN (BLUD &amp; APBD)</td>
+        <td class="border border-black px-1.5 py-1 text-right">${num(t.pendBludSeb)}</td>
+        <td class="border border-black px-1.5 py-1 text-right">${num(t.pendApbdSeb)}</td>
+        <td class="border border-black px-1.5 py-1 text-right">${num(t.pendSeb)}</td>
+        <td class="border border-black px-1.5 py-1 text-right">${num(t.pendBludSes)}</td>
+        <td class="border border-black px-1.5 py-1 text-right">${num(t.pendApbdSes)}</td>
+        <td class="border border-black px-1.5 py-1 text-right">${num(t.pendSes)}</td>
+        <td class="border border-black px-2 py-1 text-right">${num(t.pendSes - t.pendSeb)}</td>
+      </tr>`;
+
+      state.pendapatan.forEach(p => {
+        const isA = getKategoriPend(p) === 'APBD';
+        rows += `
+        <tr>
+          <td class="border border-black px-2 py-1">1.${p.no}</td>
+          <td class="border border-black px-2 py-1 pl-4">${p.uraian}</td>
+          <td class="border border-black px-1.5 py-1 text-right">${isA ? '-' : num(p.sebelum)}</td>
+          <td class="border border-black px-1.5 py-1 text-right">${isA ? num(p.sebelum) : '-'}</td>
+          <td class="border border-black px-1.5 py-1 text-right">${num(p.sebelum)}</td>
+          <td class="border border-black px-1.5 py-1 text-right">${isA ? '-' : num(p.sesudah)}</td>
+          <td class="border border-black px-1.5 py-1 text-right">${isA ? num(p.sesudah) : '-'}</td>
+          <td class="border border-black px-1.5 py-1 text-right">${num(p.sesudah)}</td>
+          <td class="border border-black px-2 py-1 text-right">${num(p.sesudah - p.sebelum)}</td>
+        </tr>`;
+      });
+
+      state.belanjaHierarki.forEach(b => {
+        const blud = aggregateByKode(b.kode, 'BLUD');
+        const apbd = aggregateByKode(b.kode, 'APBD');
+        const totSeb = blud.sebelum + apbd.sebelum;
+        const totSes = blud.sesudah + apbd.sesudah;
+        if (totSeb === 0 && totSes === 0) return;
+        rows += `
+        <tr class="${b.isParent ? 'font-bold bg-slate-50' : ''}">
+          <td class="border border-black px-2 py-1 font-mono">${b.kode}</td>
+          <td class="border border-black px-2 py-1" style="padding-left:${b.level * 8 + 6}px">${b.uraian}</td>
+          <td class="border border-black px-1.5 py-1 text-right">${blud.sebelum ? num(blud.sebelum) : '-'}</td>
+          <td class="border border-black px-1.5 py-1 text-right">${apbd.sebelum ? num(apbd.sebelum) : '-'}</td>
+          <td class="border border-black px-1.5 py-1 text-right">${num(totSeb)}</td>
+          <td class="border border-black px-1.5 py-1 text-right">${blud.sesudah ? num(blud.sesudah) : '-'}</td>
+          <td class="border border-black px-1.5 py-1 text-right">${apbd.sesudah ? num(apbd.sesudah) : '-'}</td>
+          <td class="border border-black px-1.5 py-1 text-right">${num(totSes)}</td>
+          <td class="border border-black px-2 py-1 text-right">${num(totSes - totSeb)}</td>
+        </tr>`;
+      });
+
+      rows += `
+      <tr class="font-bold bg-slate-100">
+        <td class="border border-black px-2 py-1" colspan="2">SURPLUS / (DEFISIT)</td>
+        <td class="border border-black px-1.5 py-1 text-right">${num(t.surBludSeb)}</td>
+        <td class="border border-black px-1.5 py-1 text-right">${num(t.surApbdSeb)}</td>
+        <td class="border border-black px-1.5 py-1 text-right">${num(t.surSeb)}</td>
+        <td class="border border-black px-1.5 py-1 text-right">${num(t.surBludSes)}</td>
+        <td class="border border-black px-1.5 py-1 text-right">${num(t.surApbdSes)}</td>
+        <td class="border border-black px-1.5 py-1 text-right">${num(t.surSes)}</td>
+        <td class="border border-black px-2 py-1 text-right">${num(t.surSes - t.surSeb)}</td>
+      </tr>`;
+      document.getElementById('printTbodyRBA').innerHTML = rows;
+    }
+
+    function renderBeritaAcara(t) {
+      t = t || getTotals();
+      document.getElementById('baNomorText').textContent = document.getElementById('baNomor').value;
+      document.getElementById('baHariText').textContent = document.getElementById('baHari').value;
+      document.getElementById('baTanggalText').textContent = document.getElementById('baTanggal').value;
+      document.querySelectorAll('.tgl-span').forEach(el => el.textContent = document.getElementById('baTanggal').value);
+      document.getElementById('printTbodyBA').innerHTML = `
+        <tr class="bg-slate-50 font-semibold"><td colspan="4" class="border border-black px-2 py-1">I. PENDAPATAN</td></tr>
+        <tr><td class="border border-black px-2 py-1.5 pl-4">Pendapatan Sumber Dana BLUD</td><td class="border border-black px-2 py-1.5 text-right">${num(t.pendBludSeb)}</td><td class="border border-black px-2 py-1.5 text-right">${num(t.pendBludSes)}</td><td class="border border-black px-2 py-1.5 text-right">${num(t.pendBludSes - t.pendBludSeb)}</td></tr>
+        <tr><td class="border border-black px-2 py-1.5 pl-4">Pendapatan Sumber Dana APBD</td><td class="border border-black px-2 py-1.5 text-right">${num(t.pendApbdSeb)}</td><td class="border border-black px-2 py-1.5 text-right">${num(t.pendApbdSes)}</td><td class="border border-black px-2 py-1.5 text-right">${num(t.pendApbdSes - t.pendApbdSeb)}</td></tr>
+        <tr class="font-bold bg-slate-100"><td class="border border-black px-2 py-1.5">Total Pendapatan</td><td class="border border-black px-2 py-1.5 text-right">${num(t.pendSeb)}</td><td class="border border-black px-2 py-1.5 text-right">${num(t.pendSes)}</td><td class="border border-black px-2 py-1.5 text-right">${num(t.pendSes - t.pendSeb)}</td></tr>
+
+        <tr class="bg-slate-50 font-semibold"><td colspan="4" class="border border-black px-2 py-1">II. BELANJA</td></tr>
+        <tr><td class="border border-black px-2 py-1.5 pl-4">Belanja Sumber Dana BLUD</td><td class="border border-black px-2 py-1.5 text-right">${num(t.belBludSeb)}</td><td class="border border-black px-2 py-1.5 text-right">${num(t.belBludSes)}</td><td class="border border-black px-2 py-1.5 text-right">${num(t.belBludSes - t.belBludSeb)}</td></tr>
+        <tr><td class="border border-black px-2 py-1.5 pl-4">Belanja Sumber Dana APBD</td><td class="border border-black px-2 py-1.5 text-right">${num(t.belApbdSeb)}</td><td class="border border-black px-2 py-1.5 text-right">${num(t.belApbdSes)}</td><td class="border border-black px-2 py-1.5 text-right">${num(t.belApbdSes - t.belApbdSeb)}</td></tr>
+        <tr class="font-bold bg-slate-100"><td class="border border-black px-2 py-1.5">Total Belanja</td><td class="border border-black px-2 py-1.5 text-right">${num(t.belSeb)}</td><td class="border border-black px-2 py-1.5 text-right">${num(t.belSes)}</td><td class="border border-black px-2 py-1.5 text-right">${num(t.belSes - t.belSeb)}</td></tr>
+
+        <tr class="bg-slate-50 font-semibold"><td colspan="4" class="border border-black px-2 py-1">III. SURPLUS / (DEFISIT)</td></tr>
+        <tr><td class="border border-black px-2 py-1.5 pl-4">Surplus / (Defisit) BLUD</td><td class="border border-black px-2 py-1.5 text-right">${num(t.surBludSeb)}</td><td class="border border-black px-2 py-1.5 text-right">${num(t.surBludSes)}</td><td class="border border-black px-2 py-1.5 text-right">${num(t.surBludSes - t.surBludSeb)}</td></tr>
+        <tr><td class="border border-black px-2 py-1.5 pl-4">Surplus / (Defisit) APBD</td><td class="border border-black px-2 py-1.5 text-right">${num(t.surApbdSeb)}</td><td class="border border-black px-2 py-1.5 text-right">${num(t.surApbdSes)}</td><td class="border border-black px-2 py-1.5 text-right">${num(t.surApbdSes - t.surApbdSeb)}</td></tr>
+        <tr class="font-bold bg-slate-100"><td class="border border-black px-2 py-1.5">Total Surplus / (Defisit)</td><td class="border border-black px-2 py-1.5 text-right">${num(t.surSeb)}</td><td class="border border-black px-2 py-1.5 text-right">${num(t.surSes)}</td><td class="border border-black px-2 py-1.5 text-right">${num(t.surSes - t.surSeb)}</td></tr>
+      `;
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'SIP-RBA_Kalibrasi_BLUD_APBD.json';
+      a.click();
+    }
+
+    function exportCSV() {
+      let csv = 'Kode Induk,Nama Rekening,Kode Item,Uraian Item,Sumber Dana,Kategori,Sebelum PAK,Sesudah PAK\n';
+      state.rincian.forEach(r => {
+        const kat = isAPBD(r.sumberDana) ? 'APBD' : 'BLUD';
+        csv += `"${r.kodeInduk}","${r.namaRekening}","${r.kodeItem}","${r.uraian}","${r.sumberDana}","${kat}",${r.sebelum},${r.sesudah}\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'Rincian_Belanja_RBA_2027_BLUD_APBD.csv';
+      a.click();
+    }
+
+    function saveSheetsUrl() {
+      const url = document.getElementById('sheetsUrl').value.trim();
+      localStorage.setItem('sip_rba_sheets_url', url);
+      alert('URL Web App Google Sheets berhasil disimpan.');
+    }
+
+    async function pushToSheets() {
+      const url = localStorage.getItem('sip_rba_sheets_url') || document.getElementById('sheetsUrl').value.trim();
+      if (!url) return alert('Isi URL Web App Google Sheets terlebih dahulu di tab Koneksi Spreadsheet.');
+      try {
+        document.getElementById('syncStatus').textContent = 'Menyinkronkan...';
+        await fetch(url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state) });
+        document.getElementById('syncStatus').textContent = 'Terkirim ke Sheets';
+      } catch (err) {
+        document.getElementById('syncStatus').textContent = 'Gagal Sinkron';
+        alert('Gagal mengirim ke Google Sheets: ' + err.message);
+      }
+    }
+
+    async function pullFromSheets() {
+      const url = localStorage.getItem('sip_rba_sheets_url') || document.getElementById('sheetsUrl').value.trim();
+      if (!url) return alert('Isi URL Web App Google Sheets terlebih dahulu.');
+      try {
+        document.getElementById('syncStatus').textContent = 'Menarik Data...';
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data && data.rincian) {
+          state = data;
+          saveLocal();
+          renderAll();
+          document.getElementById('syncStatus').textContent = 'Tersinkron';
+        } else {
+          alert('Data di spreadsheet masih kosong atau belum pernah dikirim dari aplikasi.');
+        }
+      } catch (err) {
+        document.getElementById('syncStatus').textContent = 'Gagal Tarik Data';
+        alert('Gagal menarik data dari Google Sheets: ' + err.message);
+      }
+    }
+
+    function saveAndSync() {
+      saveLocal();
+      const url = localStorage.getItem('sip_rba_sheets_url');
+      if (url) pushToSheets();
+    }
+
+    function copyScript() {
+      navigator.clipboard.writeText(document.getElementById('appsScriptCode').textContent);
+      alert('Kode Google Apps Script berhasil disalin.');
+    }
+
+    document.getElementById('sheetsUrl').value = localStorage.getItem('sip_rba_sheets_url') || '';
+    renderAll();
+  </script>
+</body>
+</html>
